@@ -1,26 +1,209 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Theme is driven by <html data-theme="dark|light"> (set before paint by lib/theme/theme-script). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-heading: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  /* shadcn semantic tokens */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* MOTC brand tokens */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-subtle: var(--subtle);
+  --color-pill: var(--pill);
+  --color-line: var(--line);
+  --color-nav-active: var(--nav-active);
+  --color-tab-active: var(--tab-active);
+  --color-strong: var(--strong);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-fg-4: var(--fg-4);
+  --color-muted-2: var(--muted-2);
+  --color-placeholder: var(--placeholder);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-line: var(--warning-line);
+  --color-warning-fg: var(--warning-fg);
+  --color-buy-bg: var(--buy-bg);
+  --color-buy-fg: var(--buy-fg);
+  --color-sell-bg: var(--sell-bg);
+  --color-sell-fg: var(--sell-fg);
+  --color-success-bg: var(--success-bg);
+  --color-success-fg: var(--success-fg);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-line: var(--danger-line);
+  --color-how: var(--how);
+  --color-dot: var(--dot);
+  --color-glow: var(--glow);
+  --color-live: #3dd68c;
+  --color-mtn: #ffcb05;
+  --color-airtel: #e40000;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --radius: 0.75rem;
+
+  --background: #0b0d12;
+  --foreground: #e8ecf2;
+  --card: #12161e;
+  --card-foreground: #e8ecf2;
+  --popover: #12161e;
+  --popover-foreground: #e8ecf2;
+  --primary: #f7931a;
+  --primary-foreground: #111318;
+  --secondary: #181d27;
+  --secondary-foreground: #e8ecf2;
+  --muted: #181d27;
+  --muted-foreground: #9aa3b2;
+  --accent: #1a1f29;
+  --accent-foreground: #f4f6f9;
+  --destructive: #ff8a8a;
+  --border: #222936;
+  --input: #2a3240;
+  --ring: #f7931a;
+
+  --brand: #f7931a;
+  --brand-foreground: #111318;
+  --brand-text: #f7931a;
+  --subtle: #0e1117;
+  --pill: #11151c;
+  --line: #1e2430;
+  --nav-active: #1a1f29;
+  --tab-active: #262d3a;
+  --strong: #f4f6f9;
+  --fg-2: #d5dae2;
+  --fg-3: #c3cad5;
+  --fg-4: #b4bcc8;
+  --muted-2: #8a93a3;
+  --placeholder: #6f7889;
+  --warning-bg: #1a140b;
+  --warning-line: #3a2a12;
+  --warning-fg: #d9c9b0;
+  --buy-bg: #1f1a12;
+  --buy-fg: #ffb257;
+  --sell-bg: #152230;
+  --sell-fg: #7cc4ff;
+  --success-bg: #12241b;
+  --success-fg: #5ee0a0;
+  --danger-bg: #1e1214;
+  --danger-line: #5a2626;
+  --how: #0d1015;
+  --dot: #1f2633;
+  --glow: rgb(247 147 26 / 0.1);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #f6f7f9;
+  --foreground: #14171c;
+  --card: #ffffff;
+  --card-foreground: #14171c;
+  --popover: #ffffff;
+  --popover-foreground: #14171c;
+  --secondary: #f1f3f6;
+  --secondary-foreground: #14171c;
+  --muted: #f1f3f6;
+  --muted-foreground: #5b6472;
+  --accent: #e7eaf0;
+  --accent-foreground: #0b0d12;
+  --destructive: #b42318;
+  --border: #e1e4ea;
+  --input: #cdd2db;
+
+  --brand-text: #b45309;
+  --subtle: #eef0f4;
+  --pill: #ffffff;
+  --line: #e3e6ec;
+  --nav-active: #e7eaf0;
+  --tab-active: #e7eaf0;
+  --strong: #0b0d12;
+  --fg-2: #2a303a;
+  --fg-3: #3a414d;
+  --fg-4: #4a5260;
+  --muted-2: #5f6877;
+  --placeholder: #8a92a0;
+  --warning-bg: #fff4e5;
+  --warning-line: #f2d3a2;
+  --warning-fg: #6b4a1a;
+  --buy-bg: #fff0db;
+  --buy-fg: #9a4d00;
+  --sell-bg: #e3f0fc;
+  --sell-fg: #0b5fa8;
+  --success-bg: #e2f6ec;
+  --success-fg: #137a47;
+  --danger-bg: #fff1f1;
+  --danger-line: #f2b8b8;
+  --how: #f0f2f6;
+  --dot: #d5dbe4;
+  --glow: rgb(247 147 26 / 0.12);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    @apply text-placeholder;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Decorative dotted grid used by hero and "How it works" sections. */
+@utility dot-grid {
+  position: relative;
+  overflow: hidden;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(var(--dot) 1.2px, transparent 1.2px);
+    background-size: 24px 24px;
+    mask-image: var(--dot-mask, none);
+  }
 }
