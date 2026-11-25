@@ -272,3 +272,50 @@ describe("sell flow", () => {
     expect(momo.calls).toEqual([]);
   });
 });
+
+describe("MoMo callbacks", () => {
+  it("trigger an immediate collection status query, which alone moves the order", async () => {
+    const order = await newOrder("buy");
+    await step(); // collect-momo; regular poll is now queued
+    scheduler.jobs.length = 0;
+
+    await workflow.onMomoCallback(order.ref);
+    expect(scheduler.jobs).toEqual([{ name: "confirm-collection", ref: order.ref, attempt: 0 }]);
+
+    momo.collections = [{ status: "SUCCESSFUL" }];
+    await step();
+    expect(await status(order.ref)).toBe("FUNDED");
+  });
+
+  it("do not start a second polling chain when the status is still pending", async () => {
+    const order = await newOrder("buy");
+    await step();
+    scheduler.jobs.length = 0;
+    await workflow.onMomoCallback(order.ref);
+    await step(); // PENDING
+    expect(scheduler.jobs).toEqual([]);
+    expect(await status(order.ref)).toBe("AWAITING_PAYMENT");
+  });
+
+  it("trigger a transfer status query for a sell payout", async () => {
+    const order = await newOrder("sell");
+    lightning.invoiceStatuses = ["PAID"];
+    await step(); // watch → FUNDED
+    await step(); // pay-momo
+    scheduler.jobs.length = 0;
+
+    await workflow.onMomoCallback(order.ref);
+    expect(scheduler.jobs).toEqual([{ name: "confirm-transfer", ref: order.ref, attempt: 0 }]);
+    momo.transfers = [{ status: "SUCCESSFUL" }];
+    await step();
+    expect(await status(order.ref)).toBe("COMPLETED");
+  });
+
+  it("are ignored for unknown orders or orders not waiting on mobile money", async () => {
+    await workflow.onMomoCallback("MOTC-ZZZZZZ");
+    const sell = await newOrder("sell"); // waiting on Lightning, not MoMo
+    scheduler.jobs.length = 0;
+    await workflow.onMomoCallback(sell.ref);
+    expect(scheduler.jobs).toEqual([]);
+  });
+});

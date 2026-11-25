@@ -5,12 +5,16 @@
  *   MTN_COLLECTION_SUBSCRIPTION_KEY=… MTN_DISBURSEMENT_SUBSCRIPTION_KEY=… bun run mtn:sandbox
  *
  * Prints the lines to paste into .env.local. Sandbox only: live credentials come from MTN onboarding.
+ *
+ * MTN only delivers callbacks to the host registered on the API user, so set MTN_CALLBACK_URL
+ * (e.g. your tunnel URL + /api/callbacks/mtn) before running this; without it the host is "localhost".
  */
 import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 
 const BASE = "https://sandbox.momodeveloper.mtn.com";
+const CALLBACK_HOST = process.env.MTN_CALLBACK_URL ? new URL(process.env.MTN_CALLBACK_URL).hostname : "localhost";
 
 async function provision(product: "COLLECTION" | "DISBURSEMENT") {
   const subscriptionKey = process.env[`MTN_${product}_SUBSCRIPTION_KEY`];
@@ -21,7 +25,7 @@ async function provision(product: "COLLECTION" | "DISBURSEMENT") {
   const created = await fetch(`${BASE}/v1_0/apiuser`, {
     method: "POST",
     headers: { ...headers, "X-Reference-Id": apiUser },
-    body: JSON.stringify({ providerCallbackHost: "localhost" }),
+    body: JSON.stringify({ providerCallbackHost: CALLBACK_HOST }),
   });
   if (created.status !== 201) throw new Error(`${product}: creating API user failed (${created.status} ${await created.text()})`);
 
@@ -32,4 +36,4 @@ async function provision(product: "COLLECTION" | "DISBURSEMENT") {
 }
 
 const lines = [...(await provision("COLLECTION")), ...(await provision("DISBURSEMENT"))];
-console.log(["# MTN MoMo sandbox (add to .env.local)", "MTN_TARGET_ENVIRONMENT=sandbox", "MTN_CURRENCY=EUR", ...lines].join("\n"));
+console.log([`# MTN MoMo sandbox (add to .env.local); callback host: ${CALLBACK_HOST}`, "MTN_TARGET_ENVIRONMENT=sandbox", "MTN_CURRENCY=EUR", ...lines].join("\n"));

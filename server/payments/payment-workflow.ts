@@ -22,6 +22,12 @@ export interface WorkflowTiming {
 
 export const DEFAULT_TIMING: WorkflowTiming = { pollMs: 5_000, lateGraceMs: 10 * 60_000, maxPayoutPolls: 120 };
 
+/**
+ * Attempt number of a callback-triggered status query. Regular polls start at 1, so this
+ * one gets its own job id (and repeated callbacks dedupe), and it never reschedules itself.
+ */
+const CALLBACK_ATTEMPT = 0;
+
 interface Deps {
   orders: OrderService;
   records: PaymentRecordRepository;
@@ -56,6 +62,19 @@ export class PaymentWorkflow {
   /** Kicks off the flow for a freshly created order. */
   start(order: Order) {
     return order.side === "buy" ? this.schedule("collect-momo", order.ref, 0, 0) : this.schedule("watch-invoice", order.ref, 1);
+  }
+
+  /**
+   * A provider callback is unauthenticated, so its body is never trusted: it only
+   * queues an immediate status query for the order's pending MoMo leg.
+   */
+  async onMomoCallback(ref: string) {
+    const order = await this.deps.orders.peek(ref);
+    if (order?.side === "buy" && ["AWAITING_PAYMENT", "EXPIRED"].includes(order.status)) {
+      await this.schedule("confirm-collection", ref, CALLBACK_ATTEMPT, 0);
+    } else if (order?.side === "sell" && order.status === "PAYING_OUT") {
+      await this.schedule("confirm-transfer", ref, CALLBACK_ATTEMPT, 0);
+    }
   }
 
   run(job: Extract<OrderJob, { name: PaymentJobName }>): Promise<void> {
@@ -98,7 +117,7 @@ export class PaymentWorkflow {
       await this.schedule("pay-lightning", ref, 0, 0);
     } else if (result.status === "FAILED") {
       if (order.status === "AWAITING_PAYMENT") await this.deps.orders.advance(ref, "FAILED", result.reason ?? "Collection failed");
-    } else if (this.withinLateGrace(order)) {
+    } else if (attempt !== CALLBACK_ATTEMPT && this.withinLateGrace(order)) {
       await this.schedule("confirm-collection", ref, attempt + 1);
     }
   }
@@ -197,6 +216,8 @@ export class PaymentWorkflow {
       await this.deps.orders.advance(ref, "COMPLETED", "Mobile money payout confirmed");
     } else if (result.status === "FAILED") {
       await this.deps.orders.advance(ref, "NEEDS_REVIEW", `Mobile money payout failed: ${result.reason ?? "unknown reason"}`);
+    } else if (attempt === CALLBACK_ATTEMPT) {
+      // the regular polling chain is still running
     } else if (attempt < this.timing.maxPayoutPolls) {
       await this.schedule("confirm-transfer", ref, attempt + 1);
     } else {
