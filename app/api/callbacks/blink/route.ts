@@ -1,0 +1,3 @@
+import { callbackRoute } from "@/server/callbacks";
+
+export const POST = callbackRoute("blink");

@@ -9,3 +9,12 @@ export function generateOrderRef(): string {
 }
 
 export const isOrderRef = (value: string) => REF_PATTERN.test(value);
+
+/**
+ * Our order ref at the start of a provider reference (e.g. "MOTC-7KQ2X9-C",
+ * "MOTC-7KQ2X9-R1a2b-D"), or undefined if there is none.
+ */
+export function orderRefFrom(value: string): string | undefined {
+  const ref = value.trim().toUpperCase().slice(0, 11);
+  return isOrderRef(ref) ? ref : undefined;
+}

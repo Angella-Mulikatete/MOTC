@@ -18,7 +18,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "mtn:sandbox": "bun scripts/mtn-sandbox-provision.ts",
-    "polar:setup": "bun scripts/polar-setup.ts"
+    "polar:setup": "bun scripts/polar-setup.ts",
+    "admin:create": "bun scripts/admin-create.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",

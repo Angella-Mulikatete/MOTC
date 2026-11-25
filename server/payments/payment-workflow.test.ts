@@ -272,3 +272,120 @@ describe("sell flow", () => {
     expect(momo.calls).toEqual([]);
   });
 });
+
+describe("MoMo callbacks", () => {
+  it("trigger an immediate collection status query, which alone moves the order", async () => {
+    const order = await newOrder("buy");
+    await step(); // collect-momo; regular poll is now queued
+    scheduler.jobs.length = 0;
+
+    await workflow.onMomoCallback(order.ref);
+    expect(scheduler.jobs).toEqual([{ name: "confirm-collection", ref: order.ref, attempt: 0 }]);
+
+    momo.collections = [{ status: "SUCCESSFUL" }];
+    await step();
+    expect(await status(order.ref)).toBe("FUNDED");
+  });
+
+  it("do not start a second polling chain when the status is still pending", async () => {
+    const order = await newOrder("buy");
+    await step();
+    scheduler.jobs.length = 0;
+    await workflow.onMomoCallback(order.ref);
+    await step(); // PENDING
+    expect(scheduler.jobs).toEqual([]);
+    expect(await status(order.ref)).toBe("AWAITING_PAYMENT");
+  });
+
+  it("trigger a transfer status query for a sell payout", async () => {
+    const order = await newOrder("sell");
+    lightning.invoiceStatuses = ["PAID"];
+    await step(); // watch → FUNDED
+    await step(); // pay-momo
+    scheduler.jobs.length = 0;
+
+    await workflow.onMomoCallback(order.ref);
+    expect(scheduler.jobs).toEqual([{ name: "confirm-transfer", ref: order.ref, attempt: 0 }]);
+    momo.transfers = [{ status: "SUCCESSFUL" }];
+    await step();
+    expect(await status(order.ref)).toBe("COMPLETED");
+  });
+
+  it("are ignored for unknown orders or orders not waiting on mobile money", async () => {
+    await workflow.onMomoCallback("MOTC-ZZZZZZ");
+    const sell = await newOrder("sell"); // waiting on Lightning, not MoMo
+    scheduler.jobs.length = 0;
+    await workflow.onMomoCallback(sell.ref);
+    expect(scheduler.jobs).toEqual([]);
+  });
+});
+
+describe("Lightning callbacks", () => {
+  it("trigger one immediate invoice check that does not start a second polling chain", async () => {
+    const order = await newOrder("sell");
+    scheduler.jobs.length = 0; // drop the regular watch-invoice poll
+    await workflow.onLightningCallback(order.ref);
+    expect(scheduler.jobs).toEqual([{ name: "watch-invoice", ref: order.ref, attempt: 0 }]);
+
+    await step(); // still PENDING: no reschedule
+    expect(scheduler.jobs).toEqual([]);
+
+    await workflow.onLightningCallback(order.ref);
+    lightning.invoiceStatuses = ["PAID"];
+    await step();
+    expect(await status(order.ref)).toBe("FUNDED");
+  });
+
+  it("are ignored for buy orders and orders already funded", async () => {
+    const buy = await newOrder("buy");
+    scheduler.jobs.length = 0;
+    await workflow.onLightningCallback(buy.ref);
+    expect(scheduler.jobs).toEqual([]);
+  });
+});
+
+describe("ops payout retries", () => {
+  it("retry a failed Lightning payout with a FRESH invoice, attributed to the admin", async () => {
+    const order = await newOrder("buy");
+    momo.collections = [{ status: "SUCCESSFUL" }];
+    lightning.payResults = [{ status: "FAILED", reason: "no route" }, { status: "SUCCEEDED", preimage: "pre2", feeSats: 1 }];
+    await step(); // collect
+    await step(); // confirm
+    await step(); // pay → FAILED → NEEDS_REVIEW
+    expect(await status(order.ref)).toBe("NEEDS_REVIEW");
+
+    await workflow.retryPayout(order.ref, "admin:ops@motc.ug", "Channel rebalanced, retrying");
+    expect((await service.peek(order.ref))?.history.at(-1)).toMatchObject({ to: "PAYING_OUT", actor: "admin:ops@motc.ug" });
+    await step(); // pay-lightning again
+
+    expect(await status(order.ref)).toBe("COMPLETED");
+    expect(resolverCalls).toBe(2); // the failed invoice was replaced, never re-paid
+    expect(await records.findLnPayment(order.ref)).toMatchObject({ status: "SUCCEEDED", attempts: 2, preimage: "pre2" });
+  });
+
+  it("retry a failed MoMo payout under a NEW reference", async () => {
+    const order = await newOrder("sell");
+    lightning.invoiceStatuses = ["PAID"];
+    momo.transfers = [{ status: "FAILED", reason: "PAYEE_NOT_FOUND" }, { status: "SUCCESSFUL" }];
+    await step(); // watch → FUNDED
+    await step(); // pay-momo
+    await step(); // confirm → FAILED → NEEDS_REVIEW
+    expect(await status(order.ref)).toBe("NEEDS_REVIEW");
+
+    now += 1_000;
+    await workflow.retryPayout(order.ref, "admin:ops@motc.ug", "Number corrected with the customer");
+    await step(); // pay-momo with a fresh reference
+    await step(); // confirm → SUCCESSFUL
+
+    expect(await status(order.ref)).toBe("COMPLETED");
+    expect(momo.calls).toEqual(["transfer 191000", "transfer 191000"]);
+    const latest = await records.findMomoFor(order.ref, "payout");
+    expect(latest?.providerRef).toMatch(new RegExp(`^${order.ref}-R[0-9A-Z]+-D$`));
+    expect(latest?.status).toBe("SUCCESSFUL");
+  });
+
+  it("refuse to retry an order that is not in review", async () => {
+    const order = await newOrder("sell");
+    await expect(workflow.retryPayout(order.ref, "admin:ops@motc.ug", "nope")).rejects.toThrow(/Illegal order transition/);
+  });
+});
