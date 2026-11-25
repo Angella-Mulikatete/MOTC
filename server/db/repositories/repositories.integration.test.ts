@@ -4,9 +4,11 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { transition } from "@/core/orders";
 import { MsisdnCipher } from "@/server/lib/msisdn-cipher";
 import { makeOrder, makeQuote, repositoryContract } from "@/server/orders/order-repository.contract";
+import { paymentRecordsContract } from "@/server/payments/payment-records.contract";
 import { orders } from "../schema";
 import { closeTestDb, resetTestDb, testDatabaseUrl, testDb } from "../test-database";
 import { DrizzleOrderRepository } from "./drizzle-order-repository";
+import { DrizzlePaymentRecordRepository } from "./drizzle-payment-record-repository";
 import { DrizzleQuoteRepository } from "./drizzle-quote-repository";
 
 const cipher = new MsisdnCipher(randomBytes(32).toString("base64"));
@@ -20,6 +22,16 @@ describe.skipIf(!testDatabaseUrl)("Postgres (Drizzle)", () => {
   repositoryContract("drizzle", async () => {
     await resetTestDb(testDb());
     return repos();
+  });
+
+  paymentRecordsContract("drizzle", async () => {
+    await resetTestDb(testDb());
+    const { orders: orderRepo, quotes } = repos();
+    const quote = makeQuote("sell");
+    await quotes.save(quote);
+    const order = makeOrder(quote);
+    await orderRepo.insert(order);
+    return { repo: new DrizzlePaymentRecordRepository(testDb()), order };
   });
 
   describe("Postgres-specific guarantees", () => {

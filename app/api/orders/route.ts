@@ -1,8 +1,8 @@
 import { isOrderRef } from "@/core/orders";
 import { createOrderRequest } from "@/features/orders/order.contract";
+import { isSimulationEnabled, scheduleSimulation } from "@/server/jobs/payment-simulation";
 import { handle, HttpError, parseBody } from "@/server/lib/http";
-import { orderService } from "@/server/orders";
-import { isSimulationEnabled, simulatePayment } from "@/server/orders/payment-simulator";
+import { jobScheduler, orderService, paymentWorkflow } from "@/server/orders";
 import { toPublicOrder } from "@/server/orders/to-public-order";
 
 const MAX_REFS = 50;
@@ -20,6 +20,9 @@ export const POST = handle(async (request: Request) => {
   const idempotencyKey = request.headers.get("Idempotency-Key") ?? undefined;
   const { order, created } = await orderService.create(input, idempotencyKey);
 
-  if (created && isSimulationEnabled()) simulatePayment(orderService, order);
+  if (created) {
+    // Mocks + simulator in dev; real provider jobs otherwise.
+    await (isSimulationEnabled() ? scheduleSimulation(jobScheduler, order) : paymentWorkflow.start(order));
+  }
   return Response.json({ ref: order.ref }, { status: created ? 201 : 200 });
 });

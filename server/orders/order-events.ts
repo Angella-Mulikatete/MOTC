@@ -1,13 +1,24 @@
-import type { Order } from "@/core/orders";
+import type { PublicOrder } from "@/features/orders/order.contract";
 
-type Listener = (order: Order) => void;
+export type OrderListener = (order: PublicOrder) => void;
 
-/** Observer: per-order subscriptions, used to push status changes to SSE streams. */
-export class OrderEvents {
-  private listeners = new Map<string, Set<Listener>>();
+/**
+ * Observer port for live order updates. Carries the masked public view only,
+ * so no phone numbers ever travel through the bus.
+ */
+export interface OrderEventBus {
+  publish(order: PublicOrder): Promise<void>;
+  subscribe(ref: string, listener: OrderListener): () => void;
+  /** Resolves once subscriptions are live, so a caller can read state without missing updates. */
+  ready(): Promise<void>;
+}
 
-  subscribe(ref: string, listener: Listener) {
-    const set = this.listeners.get(ref) ?? new Set<Listener>();
+/** Per-ref listener registry; used directly in-process and as the local fan-out for Redis. */
+export class LocalListeners {
+  private listeners = new Map<string, Set<OrderListener>>();
+
+  add(ref: string, listener: OrderListener) {
+    const set = this.listeners.get(ref) ?? new Set<OrderListener>();
     set.add(listener);
     this.listeners.set(ref, set);
     return () => {
@@ -16,7 +27,22 @@ export class OrderEvents {
     };
   }
 
-  publish(order: Order) {
+  emit(order: PublicOrder) {
     this.listeners.get(order.ref)?.forEach((listener) => listener(order));
   }
+}
+
+/** Single-process bus (no Redis): only streams on this instance see updates. */
+export class InMemoryOrderEventBus implements OrderEventBus {
+  private readonly local = new LocalListeners();
+
+  async publish(order: PublicOrder) {
+    this.local.emit(order);
+  }
+
+  subscribe(ref: string, listener: OrderListener) {
+    return this.local.add(ref, listener);
+  }
+
+  async ready() {}
 }

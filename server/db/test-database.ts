@@ -14,5 +14,5 @@ export const closeTestDb = async () => {
 };
 
 export async function resetTestDb(db: Db) {
-  await db.execute(sql`TRUNCATE order_events, ln_invoices, orders, quotes, support_messages RESTART IDENTITY CASCADE`);
+  await db.execute(sql`TRUNCATE momo_transactions, ln_payments, order_events, ln_invoices, orders, quotes, support_messages RESTART IDENTITY CASCADE`);
 }
