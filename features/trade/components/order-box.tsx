@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { FormProvider, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useOrderForm } from "../hooks/use-order-form";
+import { useStartOrder } from "../hooks/use-start-order";
 import { AmountField } from "./amount-field";
 import { FlipSideButton } from "./flip-side-button";
 import { LightningAddressField } from "./lightning-address-field";
@@ -17,8 +18,9 @@ export function OrderBox() {
   const form = useOrderForm();
   const side = useWatch({ control: form.control, name: "side" });
 
-  // Order creation (POST /api/orders → /order/[ref]) is wired in with the order screen.
-  const onSubmit = form.handleSubmit(() => {});
+  const startOrder = useStartOrder();
+  const onSubmit = form.handleSubmit((values) => startOrder.mutate(values));
+  const busy = startOrder.isPending || startOrder.isSuccess;
 
   return (
     <FormProvider {...form}>
@@ -31,12 +33,25 @@ export function OrderBox() {
             <NetworkPicker />
             {side === "buy" && <LightningAddressField />}
             <PhoneField />
+            {startOrder.error && (
+              <p role="alert" className="rounded-xl border border-danger-line bg-danger-bg px-4 py-3 text-sm text-destructive">
+                {startOrder.error.message}
+              </p>
+            )}
             <Button
               type="submit"
-              disabled={form.formState.isSubmitting}
+              disabled={busy}
               className="h-14 rounded-full bg-brand text-[17px] font-bold text-brand-foreground hover:bg-brand/90"
             >
-              Continue <ArrowRight aria-hidden="true" className="size-[18px]" />
+              {busy ? (
+                <>
+                  <Loader2 aria-hidden="true" className="size-[18px] animate-spin" /> Locking your rate…
+                </>
+              ) : (
+                <>
+                  Continue <ArrowRight aria-hidden="true" className="size-[18px]" />
+                </>
+              )}
             </Button>
           </form>
         </Card>
