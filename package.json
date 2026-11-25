@@ -14,7 +14,9 @@
     "worker": "bun worker/index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "mtn:sandbox": "bun scripts/mtn-sandbox-provision.ts",
+    "polar:setup": "bun scripts/polar-setup.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
@@ -24,6 +26,7 @@
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
     "ioredis": "^6.1.0",
+    "light-bolt11-decoder": "^3.2.0",
     "lucide-react": "^1.79.0",
     "next": "16.4.6",
     "postgres": "^4.1.1",

@@ -60,7 +60,12 @@ export class OrderService {
     };
 
     if (order.side === "sell") {
-      order.invoice = await lightning.createInvoice({ sats: quote.sats, memo: order.ref, expiresAt: new Date(quote.expiresAt) });
+      order.invoice = await lightning.createInvoice({
+        sats: quote.sats,
+        memo: `MOTC ${order.ref}`,
+        expiresAt: new Date(quote.expiresAt),
+        externalId: order.ref,
+      });
     } else {
       await momo(order.network).requestToPay({ msisdn: order.msisdn, amountUgx: quote.youPay.value, reference: order.ref });
     }
