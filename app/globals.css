@@ -63,6 +63,13 @@
   --color-mtn: #ffcb05;
   --color-airtel: #e40000;
 
+  --animate-bob: bob 2.4s ease-in-out infinite;
+  @keyframes bob {
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

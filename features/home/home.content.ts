@@ -8,10 +8,11 @@ export const heroHighlights: { label: string; icon: LucideIcon }[] = [
 ];
 
 export const quizLevels = [
-  { name: "Curious Pleb", range: "0–3" },
-  { name: "Sat Stacker", range: "4–6" },
-  { name: "Hodler", range: "7–8" },
-  { name: "Satoshi Scholar", range: "9–10", top: true },
+  // Levels follow lessons completed on the quiz trail (see core/quiz/scoring).
+  { name: "Curious Pleb", range: "0–1 lessons" },
+  { name: "Sat Stacker", range: "2–3 lessons" },
+  { name: "Hodler", range: "4 lessons" },
+  { name: "Satoshi Scholar", range: "5 lessons", top: true },
 ];
 
 export const faqs = [

@@ -14,7 +14,7 @@ export function QuizTeaser() {
             Think you know Bitcoin? Prove it.
           </h2>
           <p className="max-w-[34rem] text-[17px] leading-relaxed text-fg-4">
-            10 questions, streak bonuses and one 50/50 lifeline. Learn how to stay safe and climb all the way to Satoshi Scholar.
+            Five short lessons, streak bonuses and a 50/50 lifeline in each. Learn how to stay safe and climb all the way to Satoshi Scholar.
           </p>
           <Button asChild className="mt-1.5 h-13 self-start rounded-full bg-brand px-[26px] text-base font-bold text-brand-foreground hover:bg-brand/90">
             <Link href="/learn">Play the quiz</Link>

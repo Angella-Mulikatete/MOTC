@@ -12,7 +12,9 @@ export function useTheme() {
   );
 
   // Re-apply after React's dev remount clears <html> attributes (no-op in prod).
-  useLayoutEffect(() => applyTheme(resolveTheme(preference)), [preference]);
+  useLayoutEffect(() => {
+    applyTheme(resolveTheme(preference));
+  }, [preference]);
 
   const setTheme = useCallback((next: ThemePreference) => themeStore.set(next), []);
   // Server snapshot is never "system", so this never touches window during SSR.
