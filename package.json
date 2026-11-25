@@ -9,6 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:unit": "vitest run --exclude \"**/*.integration.test.ts\" --exclude \"node_modules/**\"",
+    "test:integration": "vitest run integration --no-file-parallelism",
     "services:up": "docker compose up -d --wait",
     "services:down": "docker compose down",
     "worker": "bun worker/index.ts",

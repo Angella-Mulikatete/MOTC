@@ -43,10 +43,14 @@ export const getLightningProvider = (): LightningProvider =>
   singleton("lightning", () => new GuardedLightningProvider(createLightning(providerConfig()), payoutLimits()));
 
 export const getLightningAddressResolver = () =>
-  singleton("lnurl", () => new LightningAddressResolver(NETWORK_PREFIX[providerConfig().LIGHTNING_NETWORK]));
+  singleton("lnurl", () => {
+    const c = providerConfig();
+    return new LightningAddressResolver(NETWORK_PREFIX[c.LIGHTNING_NETWORK], c.LNURL_ALLOW_HTTP);
+  });
 
 function createMomo(network: Network, c: ProviderConfig): MobileMoneyProvider {
-  if (c.MOMO_PROVIDER === "mock") return new MockMobileMoneyProvider(network);
+  const mode = network === "mtn" ? c.MTN_PROVIDER : c.AIRTEL_PROVIDER;
+  if (mode === "mock") return new MockMobileMoneyProvider(network);
   if (network === "mtn") {
     return new MtnMomoProvider({
       baseUrl: c.MTN_BASE_URL,

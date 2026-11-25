@@ -20,11 +20,15 @@ export const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   PAYING_OUT: ["COMPLETED", "NEEDS_REVIEW"],
   NEEDS_REVIEW: ["PAYING_OUT", "REFUNDED", "FAILED"],
   COMPLETED: [],
-  EXPIRED: [],
+  // A mobile money payment that lands after the window closed: never honoured silently.
+  EXPIRED: ["NEEDS_REVIEW"],
   FAILED: [],
   REFUNDED: [],
 };
 
-export const isTerminal = (status: OrderStatus) => TRANSITIONS[status].length === 0;
+/** Outcomes the user sees as final (streams close, polling stops). EXPIRED can still go to review. */
+const TERMINAL: readonly OrderStatus[] = ["COMPLETED", "EXPIRED", "FAILED", "REFUNDED"];
+
+export const isTerminal = (status: OrderStatus) => TERMINAL.includes(status);
 
 export const canTransition = (from: OrderStatus, to: OrderStatus) => TRANSITIONS[from].includes(to);

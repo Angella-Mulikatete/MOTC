@@ -1,6 +1,7 @@
 import type { Order } from "@/core/orders";
 import { env } from "@/server/env";
 import { randomHex } from "@/server/lib/random";
+import { providerConfig } from "@/server/providers";
 import type { JobScheduler } from "./job-scheduler";
 import type { ChainedStep } from "./order-jobs";
 
@@ -18,9 +19,15 @@ const SCRIPTS: Record<Order["side"], ChainedStep[]> = {
   ],
 };
 
+/**
+ * The simulator only makes sense with mock providers: explicit MOTC_SIMULATE_PAYMENTS wins,
+ * otherwise it is on outside production when both payment providers are mocks.
+ */
 export function isSimulationEnabled() {
   const { MOTC_SIMULATE_PAYMENTS, NODE_ENV } = env();
-  return MOTC_SIMULATE_PAYMENTS === "true" || (NODE_ENV !== "production" && MOTC_SIMULATE_PAYMENTS !== "false");
+  if (MOTC_SIMULATE_PAYMENTS) return MOTC_SIMULATE_PAYMENTS === "true";
+  const { LIGHTNING_PROVIDER, MTN_PROVIDER, AIRTEL_PROVIDER } = providerConfig();
+  return NODE_ENV !== "production" && LIGHTNING_PROVIDER === "mock" && MTN_PROVIDER === "mock" && AIRTEL_PROVIDER === "mock";
 }
 
 /** Queues the first step; the job handler schedules each next step once the previous one commits. */

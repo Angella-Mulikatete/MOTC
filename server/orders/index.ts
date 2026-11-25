@@ -8,7 +8,8 @@ import { createOrderJobHandler } from "@/server/jobs/order-job-handler";
 import { ORDER_QUEUE, type OrderJob } from "@/server/jobs/order-jobs";
 import { createRedis } from "@/server/lib/redis";
 import { singleton } from "@/server/lib/singleton";
-import { getLightningProvider, getMobileMoneyProvider } from "@/server/providers";
+import { PaymentWorkflow } from "@/server/payments/payment-workflow";
+import { getLightningAddressResolver, getLightningProvider, getMobileMoneyProvider, payoutLimits } from "@/server/providers";
 import { QuoteService } from "@/server/quotes/quote-service";
 import { rateProvider } from "@/server/rates";
 import { InMemoryOrderEventBus, type OrderEventBus } from "./order-events";
@@ -44,9 +45,22 @@ export const orderService = singleton(
       events: orderEvents,
       scheduler: jobScheduler,
       lightning: getLightningProvider(),
-      momo: getMobileMoneyProvider,
     }),
 );
 
-/** Runs one job against the order service (used by the worker and the in-process scheduler). */
-export const handleOrderJob = createOrderJobHandler(orderService, jobScheduler);
+export const paymentWorkflow = singleton(
+  "payment-workflow",
+  () =>
+    new PaymentWorkflow({
+      orders: orderService,
+      records: getRepositories().payments,
+      lightning: getLightningProvider(),
+      resolver: getLightningAddressResolver(),
+      momo: getMobileMoneyProvider,
+      scheduler: jobScheduler,
+      limits: payoutLimits(),
+    }),
+);
+
+/** Runs one job (used by the worker and the in-process scheduler). */
+export const handleOrderJob = createOrderJobHandler(orderService, jobScheduler, paymentWorkflow);

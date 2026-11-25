@@ -24,8 +24,23 @@ describe("parseProviderConfig", () => {
     );
   });
 
+  it("never allows plain-http Lightning address servers on mainnet", () => {
+    expect(() => parseProviderConfig({ LNURL_ALLOW_HTTP: "true", LIGHTNING_NETWORK: "mainnet" })).toThrow(/regtest\/testing only/);
+    expect(parseProviderConfig({ LNURL_ALLOW_HTTP: "true", LIGHTNING_NETWORK: "regtest" }).LNURL_ALLOW_HTTP).toBe(true);
+  });
+
   it("lists every missing credential for the selected provider", () => {
     expect(() => parseProviderConfig({ LIGHTNING_PROVIDER: "lnd", LIGHTNING_NETWORK: "regtest" })).toThrow(/LND_REST_URL[\s\S]*LND_MACAROON_HEX[\s\S]*LND_TLS_CERT_PATH/);
     expect(() => parseProviderConfig({ MOMO_PROVIDER: "live" })).toThrow(/MTN_COLLECTION_SUBSCRIPTION_KEY[\s\S]*AIRTEL_ENCRYPTED_PIN/);
+  });
+
+  it("lets each MoMo network override MOMO_PROVIDER and only requires that network's credentials", () => {
+    const mtn = {
+      MTN_COLLECTION_SUBSCRIPTION_KEY: "s", MTN_COLLECTION_API_USER: "u", MTN_COLLECTION_API_KEY: "k",
+      MTN_DISBURSEMENT_SUBSCRIPTION_KEY: "s", MTN_DISBURSEMENT_API_USER: "u", MTN_DISBURSEMENT_API_KEY: "k",
+    };
+    expect(parseProviderConfig({ MTN_PROVIDER: "live", ...mtn })).toMatchObject({ MTN_PROVIDER: "live", AIRTEL_PROVIDER: "mock" });
+    expect(() => parseProviderConfig({ MTN_PROVIDER: "live" })).toThrow(/MTN_COLLECTION_API_KEY/);
+    expect(() => parseProviderConfig({ MOMO_PROVIDER: "live", AIRTEL_PROVIDER: "mock", ...mtn })).not.toThrow();
   });
 });

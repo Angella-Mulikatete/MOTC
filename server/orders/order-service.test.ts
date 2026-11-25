@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IllegalTransitionError } from "@/core/orders";
 import { MockLightningProvider } from "@/server/providers/lightning/mock-lightning-provider";
-import { MockMobileMoneyProvider } from "@/server/providers/momo/mock-mobile-money-provider";
 import { InMemoryQuoteRepository } from "@/server/quotes/quote-repository";
 import { QuoteService } from "@/server/quotes/quote-service";
 import { MockRateProvider } from "@/server/rates/mock-rate-provider";
@@ -23,7 +22,6 @@ function setup() {
     events,
     scheduler,
     lightning: new MockLightningProvider(),
-    momo: (network) => new MockMobileMoneyProvider(network),
   });
   handle = createOrderJobHandler(service, scheduler);
   return { quotes, events, scheduler, service };
