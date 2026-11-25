@@ -9,8 +9,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:up": "docker compose up -d --wait postgres",
-    "db:down": "docker compose down",
+    "services:up": "docker compose up -d --wait",
+    "services:down": "docker compose down",
+    "worker": "bun worker/index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
@@ -18,9 +19,11 @@
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
     "@tanstack/react-query": "^5.108.4",
+    "bullmq": "^6.7.10",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
+    "ioredis": "^6.1.0",
     "lucide-react": "^1.79.0",
     "next": "16.4.6",
     "postgres": "^4.1.1",

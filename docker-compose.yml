@@ -1,6 +1,7 @@
-# Local Postgres for development and integration tests.
-#   bun run db:up       start it
-#   bun run db:migrate  apply migrations to the dev database
+# Local services for development and integration tests.
+#   bun run services:up    start Postgres + Redis (waits until healthy)
+#   bun run db:migrate     apply migrations to the dev database
+#   bun run worker         process background jobs (needs REDIS_URL)
 services:
   postgres:
     image: postgres:17.6-alpine
@@ -19,5 +20,20 @@ services:
       timeout: 3s
       retries: 20
 
+  redis:
+    image: redis:7.4.2-alpine
+    # AOF persistence so delayed jobs (expiry, retries) survive a Redis restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6380:6379" # 6380 on the host to avoid clashing with a local Redis
+    volumes:
+      - motc-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
 volumes:
   motc-pg:
+  motc-redis:
