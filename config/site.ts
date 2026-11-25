@@ -40,7 +40,7 @@ export const footerNav: NavItem[] = [
   { label: "FAQ", href: "/#faq" },
   { label: "Quiz", href: "/learn" },
   { label: "Support", href: "/support" },
-  { label: "Legal", href: "/settings" },
+  { label: "Legal", href: "/settings#legal" },
 ];
 
 export const socialLinks: NavItem[] = [

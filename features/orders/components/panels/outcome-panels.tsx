@@ -25,7 +25,7 @@ export function AttentionPanel({ order }: PanelProps) {
         support with reference <span className="font-mono text-strong">{order.ref}</span> and we’ll complete or refund it.
       </p>
       <Button asChild variant="outline" className="h-12 rounded-full border-input bg-transparent dark:bg-transparent">
-        <Link href="/support">Contact support</Link>
+        <Link href={`/support?ref=${order.ref}`}>Contact support</Link>
       </Button>
     </PanelFrame>
   );

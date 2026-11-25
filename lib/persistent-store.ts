@@ -12,7 +12,12 @@ export interface PersistentStore<T> {
  * Snapshots are cached per raw string so React sees a stable reference, and
  * changes made in other tabs are picked up through the `storage` event.
  */
-export function createPersistentStore<T>(key: string, fallback: T): PersistentStore<T> {
+export function createPersistentStore<T>(
+  key: string,
+  fallback: T,
+  /** Upgrades/validates what was stored (e.g. merge new default keys). */
+  normalize: (stored: unknown) => T = (stored) => stored as T,
+): PersistentStore<T> {
   const listeners = new Set<Listener>();
   let cachedRaw: string | null | undefined;
   let cached: T = fallback;
@@ -22,7 +27,7 @@ export function createPersistentStore<T>(key: string, fallback: T): PersistentSt
       const raw = localStorage.getItem(key);
       if (raw !== cachedRaw) {
         cachedRaw = raw;
-        cached = raw === null ? fallback : (JSON.parse(raw) as T);
+        cached = raw === null ? fallback : normalize(JSON.parse(raw));
       }
       return cached;
     } catch {
