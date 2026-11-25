@@ -1,6 +1,7 @@
 import type { SupportMessage } from "@/features/support/support.contract";
+import { getRepositories } from "@/server/db/repositories";
 import { singleton } from "@/server/lib/singleton";
-import { InMemorySupportRepository, type SupportRepository } from "./support-repository";
+import type { SupportRepository } from "./support-repository";
 
 export class SupportService {
   constructor(private readonly repo: SupportRepository) {}
@@ -12,4 +13,4 @@ export class SupportService {
   }
 }
 
-export const supportService = singleton("support-service", () => new SupportService(new InMemorySupportRepository()));
+export const supportService = singleton("support-service", () => new SupportService(getRepositories().support));

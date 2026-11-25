@@ -1,0 +1,23 @@
+# Local Postgres for development and integration tests.
+#   bun run db:up       start it
+#   bun run db:migrate  apply migrations to the dev database
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: motc
+      POSTGRES_PASSWORD: motc
+      POSTGRES_DB: motc
+    ports:
+      - "5433:5432" # 5433 on the host to avoid clashing with a local Postgres
+    volumes:
+      - motc-pg:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U motc -d motc"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  motc-pg:
