@@ -7,7 +7,6 @@ import { makeOrder, makeQuote } from "@/server/orders/order-repository.contract"
 import { OrderService } from "@/server/orders/order-service";
 import { RedisOrderEventBus } from "@/server/orders/redis-order-event-bus";
 import { MockLightningProvider } from "@/server/providers/lightning/mock-lightning-provider";
-import { MockMobileMoneyProvider } from "@/server/providers/momo/mock-mobile-money-provider";
 import { InMemoryQuoteRepository } from "@/server/quotes/quote-repository";
 import { QuoteService } from "@/server/quotes/quote-service";
 import { MockRateProvider } from "@/server/rates/mock-rate-provider";
@@ -59,7 +58,6 @@ describe.skipIf(!url)("BullMQ worker + Redis pub/sub", () => {
       events: new RedisOrderEventBus(redis(), redis()), // the "worker" side publishes
       scheduler: new BullMqScheduler(queue),
       lightning: new MockLightningProvider(),
-      momo: (network) => new MockMobileMoneyProvider(network),
     });
   });
 

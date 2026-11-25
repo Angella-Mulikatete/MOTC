@@ -39,6 +39,10 @@ describe("transition", () => {
     expect(() => transition(order(from), to, NOW)).toThrow(IllegalTransitionError);
   });
 
+  it("lets an expired order go to review when a late payment lands", () => {
+    expect(transition(order("EXPIRED"), "NEEDS_REVIEW", NOW).status).toBe("NEEDS_REVIEW");
+  });
+
   it("treats only outcome statuses as terminal", () => {
     expect(ORDER_STATUSES.filter(isTerminal)).toEqual(["COMPLETED", "EXPIRED", "FAILED", "REFUNDED"]);
   });

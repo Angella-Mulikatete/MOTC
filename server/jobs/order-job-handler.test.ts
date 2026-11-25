@@ -3,7 +3,6 @@ import { InMemoryOrderEventBus } from "@/server/orders/order-events";
 import { InMemoryOrderRepository } from "@/server/orders/order-repository";
 import { OrderService } from "@/server/orders/order-service";
 import { MockLightningProvider } from "@/server/providers/lightning/mock-lightning-provider";
-import { MockMobileMoneyProvider } from "@/server/providers/momo/mock-mobile-money-provider";
 import { InMemoryQuoteRepository } from "@/server/quotes/quote-repository";
 import { QuoteService } from "@/server/quotes/quote-service";
 import { MockRateProvider } from "@/server/rates/mock-rate-provider";
@@ -23,7 +22,6 @@ function setup(schedulerOverride?: JobScheduler) {
     events: new InMemoryOrderEventBus(),
     scheduler,
     lightning: new MockLightningProvider(),
-    momo: (network) => new MockMobileMoneyProvider(network),
   });
   handle = createOrderJobHandler(service, scheduler);
   const newBuy = async () => {

@@ -6,11 +6,9 @@ import {
   type OrderStatus,
 } from "@/core/orders";
 import { toInternationalMsisdn } from "@/core/trade/msisdn";
-import type { Network } from "@/core/trade/types";
 import type { CreateOrderRequest } from "@/features/orders/order.contract";
 import { HttpError } from "@/server/lib/http";
 import type { LightningProvider } from "@/server/providers/lightning/lightning-provider";
-import type { MobileMoneyProvider } from "@/server/providers/momo/mobile-money-provider";
 import type { JobScheduler } from "@/server/jobs/job-scheduler";
 import type { QuoteService } from "@/server/quotes/quote-service";
 import type { OrderEventBus } from "./order-events";
@@ -25,7 +23,6 @@ interface Deps {
   events: OrderEventBus;
   scheduler: JobScheduler;
   lightning: LightningProvider;
-  momo: (network: Network) => MobileMoneyProvider;
 }
 
 /** Fields a status change may set alongside the new status. */
@@ -40,7 +37,7 @@ export class OrderService {
     const existing = idempotencyKey && (await this.findByIdempotencyKey(idempotencyKey));
     if (existing) return { order: existing, created: false };
 
-    const { orders, quotes, lightning, momo } = this.deps;
+    const { orders, quotes, lightning } = this.deps;
     const quote = await quotes.claim(input.quoteId);
     if (quote.side === "buy" && !input.lightningAddress) throw new HttpError(422, "A Lightning address is required");
 
@@ -66,9 +63,8 @@ export class OrderService {
         expiresAt: new Date(quote.expiresAt),
         externalId: order.ref,
       });
-    } else {
-      await momo(order.network).requestToPay({ msisdn: order.msisdn, amountUgx: quote.youPay.value, reference: order.ref });
     }
+    // Buy: the mobile money prompt is sent by the collect-momo job, not inside this request.
 
     try {
       await orders.insert(order, idempotencyKey);
@@ -80,6 +76,11 @@ export class OrderService {
     }
     await this.deps.scheduler.schedule({ name: "expire-order", ref: order.ref }, Date.parse(quote.expiresAt) - Date.now());
     return { order, created: true };
+  }
+
+  /** Reads an order exactly as stored (jobs use this to detect late payments). */
+  peek(ref: string): Promise<Order | undefined> {
+    return this.deps.orders.findByRef(ref);
   }
 
   /** Reads an order, expiring it first if its payment window has passed. */
