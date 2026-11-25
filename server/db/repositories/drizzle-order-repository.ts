@@ -1,7 +1,13 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, lt, type SQL } from "drizzle-orm";
 import type { Order, StatusChange } from "@/core/orders";
 import type { MsisdnCipher } from "@/server/lib/msisdn-cipher";
-import { ConcurrencyError, IdempotencyConflictError, type OrderRepository } from "@/server/orders/order-repository";
+import {
+  ConcurrencyError,
+  IdempotencyConflictError,
+  type OrderQuery,
+  type OrderRepository,
+  type OrderSummary,
+} from "@/server/orders/order-repository";
 import type { Db } from "../client";
 import { orderFromRows } from "../mappers";
 import { isUniqueViolation } from "../pg-errors";
@@ -12,6 +18,7 @@ const eventRow = (orderId: string, c: StatusChange) => ({
   fromStatus: c.from,
   toStatus: c.to,
   reason: c.reason,
+  actor: c.actor ?? "system",
   at: new Date(c.at),
 });
 
@@ -104,6 +111,43 @@ export class DrizzleOrderRepository implements OrderRepository {
       events,
       msisdn: this.cipher.decrypt(row.orders.msisdnEnc),
     });
+  }
+
+  async findRefByInvoiceHash(paymentHash: string) {
+    const [row] = await this.db
+      .select({ ref: orders.ref })
+      .from(lnInvoices)
+      .innerJoin(orders, eq(orders.id, lnInvoices.orderId))
+      .where(eq(lnInvoices.paymentHash, paymentHash))
+      .limit(1);
+    return row?.ref;
+  }
+
+  async list({ statuses, updatedBefore, search, limit = 100 }: OrderQuery): Promise<OrderSummary[]> {
+    const where: SQL[] = [];
+    if (statuses?.length) where.push(inArray(orders.status, statuses));
+    if (updatedBefore) where.push(lt(orders.updatedAt, updatedBefore));
+    // Strip LIKE wildcards so user input only ever matches literally.
+    if (search) where.push(ilike(orders.ref, `%${search.replace(/[%_\\]/g, "")}%`));
+
+    const rows = await this.db
+      .select({ o: orders, q: quotes })
+      .from(orders)
+      .innerJoin(quotes, eq(quotes.id, orders.quoteId))
+      .where(and(...where))
+      .orderBy(desc(orders.updatedAt))
+      .limit(limit);
+
+    return rows.map(({ o, q }) => ({
+      ref: o.ref,
+      side: o.side,
+      status: o.status,
+      network: o.network,
+      valueUgx: q.amountUgx,
+      sats: q.amountSats,
+      createdAt: o.createdAt.toISOString(),
+      updatedAt: o.updatedAt.toISOString(),
+    }));
   }
 
   async findRefByIdempotencyKey(key: string) {

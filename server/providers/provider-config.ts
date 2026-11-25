@@ -45,6 +45,12 @@ const schema = z
     AIRTEL_CLIENT_ID: z.string().optional(),
     AIRTEL_CLIENT_SECRET: z.string().optional(),
     AIRTEL_ENCRYPTED_PIN: z.string().optional(),
+
+    /** Secret token appended to the registered callback URLs (?token=…). */
+    MTN_CALLBACK_TOKEN: z.string().min(24).optional(),
+    AIRTEL_CALLBACK_TOKEN: z.string().min(24).optional(),
+    /** Blink webhook signing secret from the dashboard (whsec_…). Without it Blink callbacks are rejected. */
+    BLINK_WEBHOOK_SECRET: z.string().startsWith("whsec_").optional(),
   })
   .transform((env) => ({
     ...env,

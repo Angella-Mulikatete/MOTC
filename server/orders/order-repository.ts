@@ -1,4 +1,37 @@
-import type { Order, StatusChange } from "@/core/orders";
+import type { Order, OrderStatus, StatusChange } from "@/core/orders";
+import type { Network, Side } from "@/core/trade/types";
+
+/** One row of the ops console's order list. */
+export interface OrderSummary {
+  ref: string;
+  side: Side;
+  status: OrderStatus;
+  network: Network;
+  valueUgx: number;
+  sats: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderQuery {
+  statuses?: OrderStatus[];
+  /** Only orders whose last change is older than this ("stuck"). */
+  updatedBefore?: Date;
+  /** Case-insensitive substring of the order ref. */
+  search?: string;
+  limit?: number;
+}
+
+export const toSummary = (o: Order): OrderSummary => ({
+  ref: o.ref,
+  side: o.side,
+  status: o.status,
+  network: o.network,
+  valueUgx: o.quote.valueUgx,
+  sats: o.quote.sats,
+  createdAt: o.createdAt,
+  updatedAt: o.updatedAt,
+});
 
 /** Another writer updated the order first; re-read and retry. */
 export class ConcurrencyError extends Error {
@@ -28,6 +61,10 @@ export interface OrderRepository {
   update(next: Order, change: StatusChange): Promise<Order>;
   findByRef(ref: string): Promise<Order | undefined>;
   findRefByIdempotencyKey(key: string): Promise<string | undefined>;
+  /** Sell orders: the order whose Lightning invoice has this payment hash (webhooks). */
+  findRefByInvoiceHash(paymentHash: string): Promise<string | undefined>;
+  /** Newest change first. */
+  list(query: OrderQuery): Promise<OrderSummary[]>;
 }
 
 export class InMemoryOrderRepository implements OrderRepository {
@@ -55,5 +92,19 @@ export class InMemoryOrderRepository implements OrderRepository {
 
   async findRefByIdempotencyKey(key: string) {
     return this.idempotency.get(key);
+  }
+
+  async findRefByInvoiceHash(paymentHash: string) {
+    return [...this.orders.values()].find((o) => o.invoice?.paymentHash === paymentHash)?.ref;
+  }
+
+  async list({ statuses, updatedBefore, search, limit = 100 }: OrderQuery) {
+    return [...this.orders.values()]
+      .filter((o) => !statuses?.length || statuses.includes(o.status))
+      .filter((o) => !updatedBefore || new Date(o.updatedAt) < updatedBefore)
+      .filter((o) => !search || o.ref.toLowerCase().includes(search.toLowerCase()))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, limit)
+      .map(toSummary);
   }
 }

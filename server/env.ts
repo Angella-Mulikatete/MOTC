@@ -10,6 +10,8 @@ const schema = z
     DATABASE_URL: z.url().optional(),
     TEST_DATABASE_URL: z.url().optional(),
     MSISDN_ENCRYPTION_KEY: base64Key.optional(),
+    /** Ops console: signs admin sessions and encrypts TOTP secrets. Admin sign-in is disabled without it. */
+    ADMIN_SECRET: base64Key.optional(),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
     TEST_REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
     MOTC_SIMULATE_PAYMENTS: z.enum(["true", "false"]).optional(),

@@ -90,11 +90,11 @@ export class OrderService {
   }
 
   /** Applies a transition with optimistic locking, retrying on concurrent writes. */
-  async advance(ref: string, to: OrderStatus, reason?: string, patch?: OrderPatch): Promise<Order> {
+  async advance(ref: string, to: OrderStatus, reason?: string, patch?: OrderPatch, actor?: string): Promise<Order> {
     for (let attempt = 1; ; attempt++) {
       const current = await this.deps.orders.findByRef(ref);
       if (!current) throw new HttpError(404, "Order not found");
-      const next = { ...transition(current, to, new Date(), reason), ...patch };
+      const next = { ...transition(current, to, new Date(), reason, actor), ...patch };
       try {
         const saved = await this.deps.orders.update(next, next.history[next.history.length - 1]);
         await this.deps.events.publish(toPublicOrder(saved));

@@ -49,6 +49,7 @@ export const eventFromRow = (e: EventRow): StatusChange => ({
   to: e.toStatus,
   at: e.at.toISOString(),
   ...(e.reason ? { reason: e.reason } : {}),
+  ...(e.actor !== "system" ? { actor: e.actor } : {}),
 });
 
 interface OrderParts {

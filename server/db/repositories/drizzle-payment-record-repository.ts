@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { LnPaymentRecord, MomoTxRecord, PaymentRecordRepository } from "@/server/payments/payment-records";
 import type { Db } from "../client";
 import { lnInvoices, lnPayments, momoTransactions, orders } from "../schema";
@@ -40,6 +40,7 @@ export class DrizzlePaymentRecordRepository implements PaymentRecordRepository {
       .from(momoTransactions)
       .innerJoin(orders, eq(orders.id, momoTransactions.orderId))
       .where(and(eq(orders.ref, orderRef), eq(momoTransactions.direction, direction)))
+      .orderBy(desc(momoTransactions.createdAt))
       .limit(1);
     if (!row) return undefined;
     const { tx } = row;
@@ -67,7 +68,11 @@ export class DrizzlePaymentRecordRepository implements PaymentRecordRepository {
     await this.db
       .insert(lnPayments)
       .values({ orderId: await this.orderId(r.orderRef), bolt11: r.bolt11, paymentHash: r.paymentHash, amountSats: r.amountSats, ...mutable })
-      .onConflictDoUpdate({ target: lnPayments.orderId, set: mutable });
+      // A fresh invoice after a definite failure replaces the old one (the workflow only does that then).
+      .onConflictDoUpdate({
+        target: lnPayments.orderId,
+        set: { ...mutable, bolt11: r.bolt11, paymentHash: r.paymentHash, amountSats: r.amountSats },
+      });
   }
 
   async findLnPayment(orderRef: string) {

@@ -77,6 +77,20 @@ export class PaymentWorkflow {
     }
   }
 
+  /** Lightning callback (e.g. Blink receive.lightning): check the sell invoice now, without trusting the callback. */
+  async onLightningCallback(ref: string) {
+    const order = await this.deps.orders.peek(ref);
+    if (order?.side === "sell" && ["AWAITING_PAYMENT", "EXPIRED"].includes(order.status)) {
+      await this.schedule("watch-invoice", ref, CALLBACK_ATTEMPT, 0);
+    }
+  }
+
+  /** Ops: send a NEEDS_REVIEW order's payout again. A leg that definitely failed is retried safely. */
+  async retryPayout(ref: string, actor: string, reason: string) {
+    const order = await this.deps.orders.advance(ref, "PAYING_OUT", reason, undefined, actor);
+    await this.schedule(order.side === "buy" ? "pay-lightning" : "pay-momo", ref, 0, 0);
+  }
+
   run(job: Extract<OrderJob, { name: PaymentJobName }>): Promise<void> {
     const steps: Record<PaymentJobName, (ref: string, attempt: number) => Promise<void>> = {
       "collect-momo": (ref) => this.collectMomo(ref),
@@ -127,7 +141,9 @@ export class PaymentWorkflow {
     if (order?.status === "FUNDED") order = await this.deps.orders.advance(ref, "PAYING_OUT", "Paying Lightning address");
     if (order?.status !== "PAYING_OUT" || !order.lightningAddress) return;
 
-    const record = (await this.deps.records.findLnPayment(ref)) ?? (await this.resolvePayout(order));
+    // Reuse the stored invoice unless the last attempt definitively failed (then it was never paid).
+    const stored = await this.deps.records.findLnPayment(ref);
+    const record = stored && stored.status !== "FAILED" ? stored : await this.resolvePayout(order, stored?.attempts ?? 0);
     if (!record) return; // resolver refused: order already moved to review
 
     const result = await this.deps.lightning.payInvoice({ bolt11: record.bolt11, maxFeeSats: feeCapFor(record.amountSats, this.deps.limits) });
@@ -148,8 +164,8 @@ export class PaymentWorkflow {
     }
   }
 
-  /** Resolves and stores the payout invoice once; retries always reuse the stored invoice. */
-  private async resolvePayout(order: Order): Promise<LnPaymentRecord | undefined> {
+  /** Resolves and stores a payout invoice; retries reuse it unless it definitively failed. */
+  private async resolvePayout(order: Order, attempts: number): Promise<LnPaymentRecord | undefined> {
     try {
       const bolt11 = await this.deps.resolver.invoiceFor(order.lightningAddress!, order.quote.sats);
       const record: LnPaymentRecord = {
@@ -158,7 +174,7 @@ export class PaymentWorkflow {
         paymentHash: decodeBolt11(bolt11).paymentHash,
         amountSats: order.quote.sats,
         status: "PENDING",
-        attempts: 0,
+        attempts,
       };
       await this.deps.records.saveLnPayment(record);
       return record;
@@ -184,7 +200,7 @@ export class PaymentWorkflow {
       }
       await this.deps.orders.advance(ref, "FUNDED", "Lightning invoice paid");
       await this.schedule("pay-momo", ref, 0, 0);
-    } else if (status === "PENDING" && this.withinLateGrace(order)) {
+    } else if (status === "PENDING" && attempt !== CALLBACK_ATTEMPT && this.withinLateGrace(order)) {
       await this.schedule("watch-invoice", ref, attempt + 1);
     }
     // EXPIRED at the provider: the expire-order job moves the order.
@@ -197,8 +213,10 @@ export class PaymentWorkflow {
 
     const amountUgx = order.quote.youReceive.value;
     const existing = await this.deps.records.findMomoFor(ref, "payout");
-    if (!existing) {
-      const { providerRef } = await this.deps.momo(order.network).transfer({ msisdn: order.msisdn, amountUgx, reference: ref });
+    if (!existing || existing.status === "FAILED") {
+      // Retrying a definite failure needs a fresh reference: the old one is spent at the provider.
+      const reference = existing ? `${ref}-R${this.now().toString(36).toUpperCase()}` : ref;
+      const { providerRef } = await this.deps.momo(order.network).transfer({ msisdn: order.msisdn, amountUgx, reference });
       await this.deps.records.saveMomo({ orderRef: ref, direction: "payout", network: order.network, providerRef, amountUgx, status: "PENDING" });
     }
     await this.schedule("confirm-transfer", ref, 1);
