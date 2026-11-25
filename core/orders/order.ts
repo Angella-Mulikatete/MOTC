@@ -37,4 +37,6 @@ export interface Order {
   createdAt: string;
   updatedAt: string;
   history: StatusChange[];
+  /** Optimistic-locking version; persistence rejects updates based on a stale one. */
+  version: number;
 }

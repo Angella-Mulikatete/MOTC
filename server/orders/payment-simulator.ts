@@ -1,12 +1,12 @@
 import { IllegalTransitionError, type Order, type OrderStatus } from "@/core/orders";
 import { randomHex } from "@/server/lib/random";
-import type { OrderService } from "./order-service";
+import type { OrderPatch, OrderService } from "./order-service";
 
 interface Step {
   afterMs: number;
   to: OrderStatus;
   reason: string;
-  patch?: () => Partial<Order>;
+  patch?: () => OrderPatch;
 }
 
 // Stands in for provider webhooks until real sandboxes are wired in.
