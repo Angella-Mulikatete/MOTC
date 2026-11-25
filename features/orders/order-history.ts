@@ -1,6 +1,6 @@
 import type { Side } from "@/core/trade/types";
+import { createPersistentStore } from "@/lib/persistent-store";
 
-const KEY = "motc-orders";
 const MAX = 50;
 
 export interface SavedOrder {
@@ -9,22 +9,11 @@ export interface SavedOrder {
   createdAt: string;
 }
 
-/** Repository for order references kept on this device (no accounts in v1). */
-export const orderHistory = {
-  list(): SavedOrder[] {
-    try {
-      return JSON.parse(localStorage.getItem(KEY) ?? "[]") as SavedOrder[];
-    } catch {
-      return [];
-    }
-  },
+/** Order references kept on this device (no accounts in v1); newest first. */
+export const orderHistoryStore = createPersistentStore<SavedOrder[]>("motc-orders", []);
 
+export const orderHistory = {
   add(order: SavedOrder) {
-    try {
-      const rest = this.list().filter((o) => o.ref !== order.ref);
-      localStorage.setItem(KEY, JSON.stringify([order, ...rest].slice(0, MAX)));
-    } catch {
-      // Storage unavailable: the order still exists server-side under its reference.
-    }
+    orderHistoryStore.set((list) => [order, ...list.filter((o) => o.ref !== order.ref)].slice(0, MAX));
   },
 };

@@ -2,6 +2,7 @@ import { apiRequest } from "@/lib/api-client";
 import {
   createOrderResponse,
   createQuoteResponse,
+  ordersResponse,
   publicOrder,
   type CreateOrderRequest,
   type CreateQuoteRequest,
@@ -19,6 +20,10 @@ export const createOrder = (input: CreateOrderRequest, idempotencyKey: string) =
 
 export const fetchOrder = (ref: string) =>
   apiRequest(`/api/orders/${encodeURIComponent(ref)}`, publicOrder, { cache: "no-store" });
+
+export const fetchOrders = async (refs: string[]) =>
+  (await apiRequest(`/api/orders?refs=${refs.map(encodeURIComponent).join(",")}`, ordersResponse, { cache: "no-store" }))
+    .orders;
 
 export const orderStreamUrl = (ref: string) => `/api/orders/${encodeURIComponent(ref)}/stream`;
 

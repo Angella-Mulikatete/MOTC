@@ -56,4 +56,6 @@ export const publicOrder = z.object({
 });
 export type PublicOrder = z.infer<typeof publicOrder>;
 
+export const ordersResponse = z.object({ orders: z.array(publicOrder) });
+
 export const apiError = z.object({ error: z.string() });

@@ -5,6 +5,15 @@ type ProgressStage = "pending" | "confirming" | "completed";
 
 export const sideLabel: Record<Side, string> = { buy: "Buy order", sell: "Sell order" };
 
+export const stageLabel: Record<OrderStage, string> = {
+  pending: "Pending",
+  confirming: "Confirming",
+  completed: "Completed",
+  expired: "Expired",
+  attention: "Needs attention",
+  refunded: "Refunded",
+};
+
 export const stageHeadline: Record<Side, Record<OrderStage, string>> = {
   buy: {
     pending: "Approve the payment on your phone",
