@@ -1,7 +1,6 @@
 import {
   generateOrderRef,
   IllegalTransitionError,
-  isTerminal,
   transition,
   type Order,
   type OrderStatus,
@@ -12,16 +11,19 @@ import type { CreateOrderRequest } from "@/features/orders/order.contract";
 import { HttpError } from "@/server/lib/http";
 import type { LightningProvider } from "@/server/providers/lightning/lightning-provider";
 import type { MobileMoneyProvider } from "@/server/providers/momo/mobile-money-provider";
+import type { JobScheduler } from "@/server/jobs/job-scheduler";
 import type { QuoteService } from "@/server/quotes/quote-service";
-import type { OrderEvents } from "./order-events";
+import type { OrderEventBus } from "./order-events";
 import { ConcurrencyError, IdempotencyConflictError, type OrderRepository } from "./order-repository";
+import { toPublicOrder } from "./to-public-order";
 
 const MAX_WRITE_ATTEMPTS = 3;
 
 interface Deps {
   orders: OrderRepository;
   quotes: QuoteService;
-  events: OrderEvents;
+  events: OrderEventBus;
+  scheduler: JobScheduler;
   lightning: LightningProvider;
   momo: (network: Network) => MobileMoneyProvider;
 }
@@ -71,14 +73,14 @@ export class OrderService {
       if (winner) return { order: winner, created: false };
       throw error;
     }
-    this.scheduleExpiry(order);
+    await this.deps.scheduler.schedule({ name: "expire-order", ref: order.ref }, Date.parse(quote.expiresAt) - Date.now());
     return { order, created: true };
   }
 
   /** Reads an order, expiring it first if its payment window has passed. */
   async get(ref: string): Promise<Order | undefined> {
     const order = await this.deps.orders.findByRef(ref);
-    return order && this.isOverdue(order) ? this.expire(ref) : order;
+    return order && this.isOverdue(order) ? this.expireIfOverdue(ref) : order;
   }
 
   /** Applies a transition with optimistic locking, retrying on concurrent writes. */
@@ -89,7 +91,7 @@ export class OrderService {
       const next = { ...transition(current, to, new Date(), reason), ...patch };
       try {
         const saved = await this.deps.orders.update(next, next.history[next.history.length - 1]);
-        this.deps.events.publish(saved);
+        await this.deps.events.publish(toPublicOrder(saved));
         return saved;
       } catch (error) {
         if (!(error instanceof ConcurrencyError) || attempt >= MAX_WRITE_ATTEMPTS) throw error;
@@ -102,8 +104,13 @@ export class OrderService {
     return ref ? this.deps.orders.findByRef(ref) : undefined;
   }
 
-  /** Expires an overdue order; if something else moved it first, returns its latest state. */
-  private async expire(ref: string) {
+  /**
+   * Expires the order if its payment window has passed and it is still unpaid.
+   * If something else moved it first, returns its latest state instead.
+   */
+  async expireIfOverdue(ref: string): Promise<Order | undefined> {
+    const order = await this.deps.orders.findByRef(ref);
+    if (!order || !this.isOverdue(order)) return order;
     try {
       return await this.advance(ref, "EXPIRED", "Payment window passed");
     } catch (error) {
@@ -114,13 +121,5 @@ export class OrderService {
 
   private isOverdue(order: Order, now = new Date()) {
     return order.status === "AWAITING_PAYMENT" && new Date(order.quote.expiresAt) <= now;
-  }
-
-  private scheduleExpiry(order: Order) {
-    const ms = new Date(order.quote.expiresAt).getTime() - Date.now();
-    setTimeout(async () => {
-      const latest = await this.deps.orders.findByRef(order.ref);
-      if (latest && !isTerminal(latest.status) && this.isOverdue(latest)) await this.expire(order.ref);
-    }, ms).unref?.();
   }
 }
