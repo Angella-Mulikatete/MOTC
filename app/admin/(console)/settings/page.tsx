@@ -42,6 +42,7 @@ async function TradingAndFloat() {
                   {s.reason} · by {actorLabel(s.by)}
                   {s.at && ` · ${kampalaTime(s.at)}`}
                   {s.by === "system:treasury" && <span className="block text-muted-foreground">Resumes by itself once the float is back above its minimum.</span>}
+                  {s.by === "system:breaker" && <span className="block text-muted-foreground">Check the failed payouts in Needs review, then resume.</span>}
                 </p>
               )}
               <TradingToggle side={side} paused={s.paused} canEdit={admin.role === "operator"} />

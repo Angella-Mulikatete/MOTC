@@ -8,6 +8,7 @@ import {
 import { toInternationalMsisdn } from "@/core/trade/msisdn";
 import type { CreateOrderRequest } from "@/features/orders/order.contract";
 import { HttpError } from "@/server/lib/http";
+import type { LimitService } from "@/server/limits/limit-service";
 import type { LightningProvider } from "@/server/providers/lightning/lightning-provider";
 import type { JobScheduler } from "@/server/jobs/job-scheduler";
 import type { QuoteService } from "@/server/quotes/quote-service";
@@ -23,6 +24,8 @@ interface Deps {
   events: OrderEventBus;
   scheduler: JobScheduler;
   lightning: LightningProvider;
+  /** Per-number limits, checked before the quote is claimed so a refused order doesn't burn it. */
+  limits?: Pick<LimitService, "checkOrder">;
 }
 
 /** Fields a status change may set alongside the new status. */
@@ -37,7 +40,10 @@ export class OrderService {
     const existing = idempotencyKey && (await this.findByIdempotencyKey(idempotencyKey));
     if (existing) return { order: existing, created: false };
 
-    const { orders, quotes, lightning } = this.deps;
+    const { orders, quotes, lightning, limits } = this.deps;
+    const msisdn = toInternationalMsisdn(input.phone);
+    const unclaimed = limits && (await quotes.find(input.quoteId));
+    if (unclaimed) await limits.checkOrder(unclaimed.side, msisdn, unclaimed.valueUgx);
     const quote = await quotes.claim(input.quoteId);
     if (quote.side === "buy" && !input.lightningAddress) throw new HttpError(422, "A Lightning address is required");
 
@@ -48,7 +54,7 @@ export class OrderService {
       status: "AWAITING_PAYMENT",
       quote,
       network: input.network,
-      msisdn: toInternationalMsisdn(input.phone),
+      msisdn,
       lightningAddress: quote.side === "buy" ? input.lightningAddress : undefined,
       createdAt: now,
       updatedAt: now,

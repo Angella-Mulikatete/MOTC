@@ -9,6 +9,8 @@ import { createOrderJobHandler } from "@/server/jobs/order-job-handler";
 import type { OrderJob } from "@/server/jobs/order-jobs";
 import { InMemoryOrderEventBus } from "./order-events";
 import { InMemoryOrderRepository } from "./order-repository";
+import { InMemoryLimitRepository } from "@/server/limits/limit-repository";
+import { LimitService } from "@/server/limits/limit-service";
 import { OrderService } from "./order-service";
 
 function setup() {
@@ -106,5 +108,25 @@ describe("OrderService", () => {
 
     expect(done.preimage).toBe("ab");
     await expect(service.advance(order.ref, "FUNDED")).rejects.toBeInstanceOf(IllegalTransitionError);
+  });
+
+  it("refuses an order over the number's limits without using up the quote", async () => {
+    const quotes = new QuoteService(new InMemoryQuoteRepository(), new MockRateProvider(330_000_000));
+    const orders = new InMemoryOrderRepository();
+    const limitRepo = new InMemoryLimitRepository();
+    const service = new OrderService({
+      orders,
+      quotes,
+      events: new InMemoryOrderEventBus(),
+      scheduler: { schedule: async () => {} },
+      lightning: new MockLightningProvider(),
+      limits: new LimitService({ limits: limitRepo, orders }),
+    });
+    await limitRepo.setOverride("256772123456", "07•• ••• 456", "buy", { maxUgx: 100_000 }, { reason: "Suspicious", updatedBy: "admin:ops@motc.ug" });
+    const quote = await quotes.create({ side: "buy", amount: 200_000, unit: "ugx" });
+
+    await expect(service.create(buyInput(quote.id))).rejects.toMatchObject({ status: 422, message: "The maximum per trade is 100,000 UGX." });
+    // Same quote, another number: still claimable.
+    await expect(service.create({ ...buyInput(quote.id), phone: "0700 000 001" })).resolves.toMatchObject({ created: true });
   });
 });

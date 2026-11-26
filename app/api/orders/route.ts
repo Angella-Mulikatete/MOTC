@@ -4,6 +4,7 @@ import { isSimulationEnabled, scheduleSimulation } from "@/server/jobs/payment-s
 import { handle, HttpError, parseBody } from "@/server/lib/http";
 import { jobScheduler, orderService, paymentWorkflow } from "@/server/orders";
 import { toPublicOrder } from "@/server/orders/to-public-order";
+import { enforceRateLimit } from "@/server/rate-limit";
 
 const MAX_REFS = 50;
 
@@ -16,6 +17,7 @@ export const GET = handle(async (request: Request) => {
 });
 
 export const POST = handle(async (request: Request) => {
+  await enforceRateLimit(request, "orders");
   const input = await parseBody(request, createOrderRequest);
   const idempotencyKey = request.headers.get("Idempotency-Key") ?? undefined;
   const { order, created } = await orderService.create(input, idempotencyKey);

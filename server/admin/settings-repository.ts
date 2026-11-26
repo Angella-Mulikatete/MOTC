@@ -3,8 +3,9 @@ import type { Side } from "@/core/trade/types";
 export interface SideStatus {
   paused: boolean;
   reason?: string;
-  /** Who paused it: an admin email, or a `system:` job (treasury, reconcile). */
+  /** Who last paused or resumed it: an admin email, or a `system:` job (treasury, reconcile, breaker). */
   by?: string;
+  /** When it was last paused or resumed. */
   at?: string;
 }
 
