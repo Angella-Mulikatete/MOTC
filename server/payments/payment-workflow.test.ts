@@ -422,3 +422,26 @@ describe("payout float preflight", () => {
     expect((await service.peek(order.ref))?.history.at(-1)?.reason).toBe("Mobile money float too low: payout 191000 UGX, balance 1000 UGX");
   });
 });
+
+describe("payout limits preflight", () => {
+  it("holds a funded order for review when limits say so, and an ops retry sends it anyway", async () => {
+    let hold: string | undefined = "Limits: hourly sell payout cap reached";
+    workflow = new PaymentWorkflow({ ...workflow["deps"], tradingLimits: { payoutHold: async () => hold } });
+    handle = createOrderJobHandler(service, scheduler, workflow);
+    const order = await newOrder("sell");
+    lightning.invoiceStatuses = ["PAID"];
+    momo.transfers = [{ status: "SUCCESSFUL" }];
+    await step(); // watch → FUNDED
+    await step(); // pay-momo: held
+
+    expect(await status(order.ref)).toBe("NEEDS_REVIEW");
+    expect((await service.peek(order.ref))?.history.at(-1)?.reason).toBe("Limits: hourly sell payout cap reached");
+    expect(momo.calls).toEqual([]);
+
+    hold = "still over"; // an operator's retry is their decision: no limit check
+    await workflow.retryPayout(order.ref, "admin:ops@motc.ug", "Cap raised for this payout");
+    await step(); // pay-momo
+    await step(); // confirm
+    expect(await status(order.ref)).toBe("COMPLETED");
+  });
+});

@@ -3,6 +3,7 @@ import { previewQuote } from "@/core/trade/pricing";
 import type { Side } from "@/core/trade/types";
 import type { CreateQuoteRequest } from "@/features/orders/order.contract";
 import { HttpError } from "@/server/lib/http";
+import type { LimitService } from "@/server/limits/limit-service";
 import type { RateProvider } from "@/server/rates/rate-provider";
 import type { QuoteRepository } from "./quote-repository";
 
@@ -13,12 +14,14 @@ export class QuoteService {
   constructor(
     private readonly quotes: QuoteRepository,
     private readonly rates: RateProvider,
+    private readonly limits?: Pick<LimitService, "checkQuote">,
   ) {}
 
   async create({ side, amount, unit }: CreateQuoteRequest, now = new Date()): Promise<Quote> {
     const rateUgxPerBtc = await this.rates.getUgxPerBtc();
     const preview = previewQuote({ side, amount, unit, rateUgxPerBtc });
     if (!preview) throw new HttpError(422, "Enter an amount to get a quote");
+    await this.limits?.checkQuote(side, preview.valueUgx);
 
     const quote: Quote = {
       ...preview,
@@ -28,6 +31,11 @@ export class QuoteService {
     };
     await this.quotes.save(quote);
     return quote;
+  }
+
+  /** Reads a quote without claiming it. */
+  find(id: string) {
+    return this.quotes.find(id);
   }
 
   /** Returns the quote and marks it used, or throws if missing, expired or reused. */

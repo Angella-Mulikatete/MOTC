@@ -70,7 +70,7 @@ export class TreasuryService {
         await this.deps.settings.setSide(side, { paused: true, reason, by: TREASURY_ACTOR, at: snapshot.at }, TREASURY_ACTOR);
         await this.deps.alerts.notify({ level: "critical", source: "treasury", message: `${side} paused: ${reason}` });
       } else if (low.length === 0 && current.paused && current.by === TREASURY_ACTOR && own.every((r) => !r.error)) {
-        await this.deps.settings.setSide(side, { paused: false }, TREASURY_ACTOR);
+        await this.deps.settings.setSide(side, { paused: false, by: TREASURY_ACTOR, at: snapshot.at }, TREASURY_ACTOR);
         await this.deps.alerts.notify({ level: "info", source: "treasury", message: `${side} resumed: float back above minimum` });
       }
     }

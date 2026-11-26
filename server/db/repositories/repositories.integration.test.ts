@@ -5,11 +5,13 @@ import { transition } from "@/core/orders";
 import { MsisdnCipher } from "@/server/lib/msisdn-cipher";
 import { makeOrder, makeQuote, repositoryContract } from "@/server/orders/order-repository.contract";
 import { paymentRecordsContract } from "@/server/payments/payment-records.contract";
+import { limitRepositoryContract } from "@/server/limits/limit-repository.contract";
 import { findingRepositoryContract } from "@/server/reconciliation/finding-repository.contract";
 import { orders } from "../schema";
 import { closeTestDb, resetTestDb, testDatabaseUrl, testDb } from "../test-database";
 import { DrizzleSettingsRepository } from "./drizzle-admin-repositories";
 import { DrizzleFindingRepository } from "./drizzle-finding-repository";
+import { DrizzleLimitRepository } from "./drizzle-limit-repository";
 import { DrizzleOrderRepository } from "./drizzle-order-repository";
 import { DrizzlePaymentRecordRepository } from "./drizzle-payment-record-repository";
 import { DrizzleQuoteRepository } from "./drizzle-quote-repository";
@@ -40,6 +42,11 @@ describe.skipIf(!testDatabaseUrl)("Postgres (Drizzle)", () => {
   findingRepositoryContract("drizzle", async () => {
     await resetTestDb(testDb());
     return new DrizzleFindingRepository(testDb());
+  });
+
+  limitRepositoryContract("drizzle", async () => {
+    await resetTestDb(testDb());
+    return new DrizzleLimitRepository(testDb(), cipher);
   });
 
   describe("Postgres-specific guarantees", () => {

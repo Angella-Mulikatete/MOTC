@@ -51,6 +51,9 @@ export class IdempotencyConflictError extends Error {
   }
 }
 
+/** Orders in these statuses never moved money, so they don't count toward limits. */
+export const NOT_COUNTED_FOR_LIMITS: OrderStatus[] = ["QUOTED", "EXPIRED", "FAILED", "REFUNDED"];
+
 /** Persistence port for orders. */
 export interface OrderRepository {
   /** Throws IdempotencyConflictError if `idempotencyKey` was already used. */
@@ -67,6 +70,12 @@ export interface OrderRepository {
   findRefByInvoiceHash(paymentHash: string): Promise<string | undefined>;
   /** Newest change first. */
   list(query: OrderQuery): Promise<OrderSummary[]>;
+  /** Trade value (UGX) of this number's orders on one side created since each date, excluding NOT_COUNTED_FOR_LIMITS. */
+  usage(msisdn: string, side: Side, since: { day: Date; month: Date }): Promise<{ dayUgx: number; monthUgx: number }>;
+  /** Trade value (UGX) of orders on one side that started paying out since `since` (desk-wide hourly cap). */
+  payoutValueSince(side: Side, since: Date): Promise<number>;
+  /** Payouts on one side that the system sent to review (PAYING_OUT → NEEDS_REVIEW) since `since`. */
+  countPayoutFailures(side: Side, since: Date): Promise<number>;
 }
 
 export class InMemoryOrderRepository implements OrderRepository {
@@ -109,5 +118,24 @@ export class InMemoryOrderRepository implements OrderRepository {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .slice(0, limit)
       .map(toSummary);
+  }
+
+  async usage(msisdn: string, side: Side, since: { day: Date; month: Date }) {
+    const counted = [...this.orders.values()].filter((o) => o.msisdn === msisdn && o.side === side && !NOT_COUNTED_FOR_LIMITS.includes(o.status));
+    const sum = (from: Date) => counted.filter((o) => new Date(o.createdAt) >= from).reduce((n, o) => n + o.quote.valueUgx, 0);
+    return { dayUgx: sum(since.day), monthUgx: sum(since.month) };
+  }
+
+  async payoutValueSince(side: Side, since: Date) {
+    return [...this.orders.values()]
+      .filter((o) => o.side === side && o.history.some((h) => h.to === "PAYING_OUT" && new Date(h.at) >= since))
+      .reduce((n, o) => n + o.quote.valueUgx, 0);
+  }
+
+  async countPayoutFailures(side: Side, since: Date) {
+    return [...this.orders.values()]
+      .filter((o) => o.side === side)
+      .flatMap((o) => o.history)
+      .filter((h) => h.from === "PAYING_OUT" && h.to === "NEEDS_REVIEW" && !h.actor && new Date(h.at) >= since).length;
   }
 }

@@ -60,7 +60,7 @@ describe("TreasuryService", () => {
     lightningSats = 300_000;
     await treasury.check();
 
-    expect((await settings.getTrading()).buy).toEqual({ paused: false });
+    expect((await settings.getTrading()).buy).toEqual({ paused: false, by: TREASURY_ACTOR, at: "2026-11-25T10:00:00.000Z" });
     expect(alerts.alerts.at(-1)).toMatchObject({ level: "info", message: "buy resumed: float back above minimum" });
   });
 

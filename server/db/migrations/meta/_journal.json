@@ -29,6 +29,13 @@
       "when": 1795628961519,
       "tag": "0003_spotty_magus",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795699026112,
+      "tag": "0004_peaceful_smasher",
+      "breakpoints": true
     }
   ]
 }

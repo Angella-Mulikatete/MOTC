@@ -1,6 +1,7 @@
 export * from "./admin-users";
 export * from "./app-settings";
 export * from "./enums";
+export * from "./limits";
 export * from "./ln-invoices";
 export * from "./ln-payments";
 export * from "./momo-transactions";

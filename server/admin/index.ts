@@ -2,7 +2,7 @@ import { getRepositories } from "@/server/db/repositories";
 import { env } from "@/server/env";
 import { SecretBox } from "@/server/lib/secret-box";
 import { singleton } from "@/server/lib/singleton";
-import { orderService, paymentWorkflow } from "@/server/orders";
+import { limitService, orderService, paymentWorkflow } from "@/server/orders";
 import { AdminActions } from "./admin-actions";
 import { AdminAuthService } from "./auth-service";
 import { SessionTokens } from "./session-token";
@@ -26,7 +26,7 @@ export const adminActions = () =>
   singleton(
     "admin-actions",
     () => {
-      const { settings, findings } = getRepositories();
-      return new AdminActions({ orders: orderService, workflow: paymentWorkflow, settings, findings });
+      const { settings, findings, limits } = getRepositories();
+      return new AdminActions({ orders: orderService, workflow: paymentWorkflow, settings, findings, limits, limitService });
     },
   );

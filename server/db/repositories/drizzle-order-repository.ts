@@ -1,9 +1,11 @@
-import { and, asc, desc, eq, gte, ilike, inArray, lt, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gte, ilike, inArray, lt, notInArray, sql, type SQL } from "drizzle-orm";
 import type { Order, StatusChange } from "@/core/orders";
+import type { Side } from "@/core/trade/types";
 import type { MsisdnCipher } from "@/server/lib/msisdn-cipher";
 import {
   ConcurrencyError,
   IdempotencyConflictError,
+  NOT_COUNTED_FOR_LIMITS,
   type OrderQuery,
   type OrderRepository,
   type OrderSummary,
@@ -154,5 +156,55 @@ export class DrizzleOrderRepository implements OrderRepository {
   async findRefByIdempotencyKey(key: string) {
     const [row] = await this.db.select({ ref: orders.ref }).from(orders).where(eq(orders.idempotencyKey, key)).limit(1);
     return row?.ref;
+  }
+
+  async usage(msisdn: string, side: Side, since: { day: Date; month: Date }) {
+    // SUM over bigint is numeric in Postgres; cast back so the driver returns a number.
+    const [row] = await this.db
+      .select({
+        dayUgx: sql<number>`coalesce(sum(${quotes.amountUgx}) filter (where ${orders.createdAt} >= ${since.day.toISOString()}::timestamptz), 0)::bigint`.mapWith(Number),
+        monthUgx: sql<number>`coalesce(sum(${quotes.amountUgx}), 0)::bigint`.mapWith(Number),
+      })
+      .from(orders)
+      .innerJoin(quotes, eq(quotes.id, orders.quoteId))
+      .where(
+        and(
+          eq(orders.msisdnHash, this.cipher.hash(msisdn)),
+          eq(orders.side, side),
+          gte(orders.createdAt, since.month),
+          notInArray(orders.status, NOT_COUNTED_FOR_LIMITS),
+        ),
+      );
+    return row;
+  }
+
+  async payoutValueSince(side: Side, since: Date) {
+    const startedPayout = this.db
+      .select({ one: sql`1` })
+      .from(orderEvents)
+      .where(and(eq(orderEvents.orderId, orders.id), eq(orderEvents.toStatus, "PAYING_OUT"), gte(orderEvents.at, since)));
+    const [row] = await this.db
+      .select({ total: sql<number>`coalesce(sum(${quotes.amountUgx}), 0)::bigint`.mapWith(Number) })
+      .from(orders)
+      .innerJoin(quotes, eq(quotes.id, orders.quoteId))
+      .where(and(eq(orders.side, side), exists(startedPayout)));
+    return row.total;
+  }
+
+  async countPayoutFailures(side: Side, since: Date) {
+    const [row] = await this.db
+      .select({ n: count() })
+      .from(orderEvents)
+      .innerJoin(orders, eq(orders.id, orderEvents.orderId))
+      .where(
+        and(
+          eq(orders.side, side),
+          eq(orderEvents.fromStatus, "PAYING_OUT"),
+          eq(orderEvents.toStatus, "NEEDS_REVIEW"),
+          eq(orderEvents.actor, "system"),
+          gte(orderEvents.at, since),
+        ),
+      );
+    return row.n;
   }
 }

@@ -9,6 +9,9 @@ import { QuoteService } from "@/server/quotes/quote-service";
 import { MockRateProvider } from "@/server/rates/mock-rate-provider";
 import { AdminActions } from "./admin-actions";
 import type { AdminUser } from "./admin-user-repository";
+import { DEFAULT_LIMITS } from "@/core/limits";
+import { InMemoryLimitRepository } from "@/server/limits/limit-repository";
+import { LimitService } from "@/server/limits/limit-service";
 import { InMemoryFindingRepository } from "@/server/reconciliation/finding-repository";
 import { InMemorySettingsRepository } from "./settings-repository";
 
@@ -37,8 +40,10 @@ async function setup() {
   const retried: string[] = [];
   const settings = new InMemorySettingsRepository();
   const findings = new InMemoryFindingRepository();
-  const actions = new AdminActions({ orders, settings, findings, workflow: { retryPayout: async (ref) => void retried.push(ref) } });
-  return { actions, orders, order, retried, settings, findings };
+  const limits = new InMemoryLimitRepository();
+  const limitService = new LimitService({ limits, orders: repo });
+  const actions = new AdminActions({ orders, settings, findings, limits, limitService, workflow: { retryPayout: async (ref) => void retried.push(ref) } });
+  return { actions, orders, order, retried, settings, findings, limits };
 }
 
 describe("AdminActions", () => {
@@ -74,5 +79,34 @@ describe("AdminActions", () => {
     await actions.resolveFinding(admin("operator"), id, "  Refunded by MTN  ");
     expect(findings.findings[0]).toMatchObject({ resolvedBy: "admin:ops@motc.ug", resolution: "Refunded by MTN" });
     await expect(actions.resolveFinding(admin("operator"), id, "Refunded by MTN")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("sets global limits only when they are consistent", async () => {
+    const { actions, limits } = await setup();
+    await expect(actions.setGlobalLimits(admin("operator"), "buy", { ...DEFAULT_LIMITS.buy, minUgx: 5_000_000 }, "Raise minimum")).rejects.toMatchObject({ status: 422 });
+    await expect(actions.setGlobalLimits(admin("operator"), "buy", { ...DEFAULT_LIMITS.buy, hourlyPayoutMaxUgx: 1_000 }, "Tiny cap")).rejects.toMatchObject({
+      message: "The hourly payout cap can't be below the per-trade maximum",
+    });
+    await expect(actions.setGlobalLimits(admin("viewer"), "buy", DEFAULT_LIMITS.buy, "Launch limits")).rejects.toMatchObject({ status: 403 });
+
+    await actions.setGlobalLimits(admin("operator"), "buy", { ...DEFAULT_LIMITS.buy, maxUgx: 3_000_000 }, "Launch limits");
+    expect(await limits.getGlobal("buy")).toMatchObject({ maxUgx: 3_000_000, reason: "Launch limits", updatedBy: "admin:ops@motc.ug" });
+  });
+
+  it("sets, validates and removes per-number overrides", async () => {
+    const { actions, limits } = await setup();
+    await expect(actions.setLimitOverride(admin("operator"), "12345", "buy", { maxUgx: 0 }, "Block number")).rejects.toMatchObject({ message: "Enter a valid Ugandan phone number" });
+    await expect(actions.setLimitOverride(admin("operator"), "0772 123 456", "buy", {}, "Nothing")).rejects.toMatchObject({ message: "Set at least one limit" });
+    await expect(actions.setLimitOverride(admin("operator"), "0772 123 456", "buy", { maxUgx: 9_000_000 }, "Trusted trader")).rejects.toMatchObject({
+      message: "With the global limits: per-trade maximum can't be above the daily maximum",
+    });
+
+    await actions.setLimitOverride(admin("operator"), "0772 123 456", "buy", { minUgx: 0, maxUgx: 0 }, "Suspected fraud");
+    const [override] = await limits.listOverrides();
+    expect(override).toMatchObject({ side: "buy", msisdnMasked: "07•• ••• 456", limits: { minUgx: 0, maxUgx: 0 }, reason: "Suspected fraud" });
+    expect(await limits.getOverride("256772123456", "buy")).toEqual({ minUgx: 0, maxUgx: 0 });
+
+    await actions.removeLimitOverride(admin("operator"), override.id, "Cleared by compliance");
+    await expect(actions.removeLimitOverride(admin("operator"), override.id, "Cleared by compliance")).rejects.toMatchObject({ status: 404 });
   });
 });

@@ -4,12 +4,14 @@ export class HttpError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Extra response headers, e.g. Retry-After on 429. */
+    readonly headers?: Record<string, string>,
   ) {
     super(message);
   }
 }
 
-export const jsonError = (status: number, error: string) => Response.json({ error }, { status });
+export const jsonError = (status: number, error: string, headers?: Record<string, string>) => Response.json({ error }, { status, headers });
 
 /** Parses and validates a JSON body, throwing a 400 HttpError on bad input. */
 export async function parseBody<T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> {
@@ -25,7 +27,7 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     try {
       return await fn(...args);
     } catch (error) {
-      if (error instanceof HttpError) return jsonError(error.status, error.message);
+      if (error instanceof HttpError) return jsonError(error.status, error.message, error.headers);
       console.error(error);
       return jsonError(500, "Something went wrong. Please try again.");
     }

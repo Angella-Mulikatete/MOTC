@@ -3,7 +3,9 @@
 import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { TRADE_LIMIT_FIELDS, type LimitOverride } from "@/core/limits";
 import type { Side } from "@/core/trade/types";
+import { parseDigits } from "@/lib/format";
 import { adminActions, adminAuth, adminEnabled, sessionTokens } from "@/server/admin";
 import { authorizeAction } from "@/server/admin/current-admin";
 import { ADMIN_SESSION_COOKIE } from "@/server/admin/session-token";
@@ -84,5 +86,55 @@ export async function resolveFindingAction(_: ActionState, form: FormData): Prom
     await adminActions().resolveFinding(admin, field(form, "id"), field(form, "reason"));
     refresh();
     return "Finding resolved.";
+  });
+}
+
+const sideOf = (form: FormData): Side => {
+  const side = field(form, "side");
+  if (side !== "buy" && side !== "sell") throw new HttpError(400, "Unknown side");
+  return side;
+};
+
+/** A typed amount ("2,000,000"), or undefined when the field was left empty. */
+const amountField = (form: FormData, name: string) => (field(form, name) === "" ? undefined : parseDigits(field(form, name)));
+
+export async function globalLimitsAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const admin = await authorizeAction("operator");
+    const side = sideOf(form);
+    const value = (name: string) => {
+      const n = amountField(form, name);
+      if (n === undefined) throw new HttpError(422, "Fill in every limit");
+      return n;
+    };
+    const limits = {
+      minUgx: value("minUgx"),
+      maxUgx: value("maxUgx"),
+      dailyMaxUgx: value("dailyMaxUgx"),
+      monthlyMaxUgx: value("monthlyMaxUgx"),
+      hourlyPayoutMaxUgx: value("hourlyPayoutMaxUgx"),
+    };
+    await adminActions().setGlobalLimits(admin, side, limits, field(form, "reason"));
+    refresh();
+    return `${side === "buy" ? "Buy" : "Sell"} limits saved.`;
+  });
+}
+
+export async function limitOverrideAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const admin = await authorizeAction("operator");
+    const override: LimitOverride = Object.fromEntries(TRADE_LIMIT_FIELDS.map((f) => [f, amountField(form, f)]).filter(([, v]) => v !== undefined));
+    await adminActions().setLimitOverride(admin, field(form, "phone"), sideOf(form), override, field(form, "reason"));
+    refresh();
+    return "Override saved.";
+  });
+}
+
+export async function removeOverrideAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const admin = await authorizeAction("operator");
+    await adminActions().removeLimitOverride(admin, field(form, "id"), field(form, "reason"));
+    refresh();
+    return "Override removed.";
   });
 }
