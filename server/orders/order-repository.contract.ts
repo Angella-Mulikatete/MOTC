@@ -104,6 +104,35 @@ export function repositoryContract(name: string, setup: () => Promise<RepoPair>)
       expect((await repos.orders.findByRef(order.ref))?.status).toBe("FUNDED");
     });
 
+    it("finds a sell order by its invoice payment hash", async () => {
+      const order = await saved("sell");
+      expect(await repos.orders.findRefByInvoiceHash(order.invoice!.paymentHash)).toBe(order.ref);
+      expect(await repos.orders.findRefByInvoiceHash("unknown")).toBeUndefined();
+    });
+
+    it("lists orders by status, staleness and ref search, newest change first", async () => {
+      const a = await saved();
+      const b = await saved();
+      const funded = transition(b, "FUNDED", new Date(iso(5_000)));
+      await repos.orders.update(funded, funded.history.at(-1)!);
+
+      expect((await repos.orders.list({})).map((o) => o.ref)).toEqual([b.ref, a.ref]);
+      expect((await repos.orders.list({ statuses: ["FUNDED"] })).map((o) => o.ref)).toEqual([b.ref]);
+      expect((await repos.orders.list({ updatedBefore: new Date(iso(1_000)) })).map((o) => o.ref)).toEqual([a.ref]);
+      expect((await repos.orders.list({ updatedAfter: new Date(iso(1_000)) })).map((o) => o.ref)).toEqual([b.ref]);
+      expect((await repos.orders.list({ search: a.ref.slice(-4).toLowerCase() })).map((o) => o.ref)).toEqual([a.ref]);
+      expect(await repos.orders.list({ statuses: ["FUNDED"] })).toEqual([
+        { ref: b.ref, side: "buy", status: "FUNDED", network: "mtn", valueUgx: 200_000, sats: 60_606, createdAt: b.createdAt, updatedAt: funded.updatedAt },
+      ]);
+    });
+
+    it("records who made a change", async () => {
+      const order = await saved();
+      const next = transition(order, "NEEDS_REVIEW", new Date(iso(1000)), "manual check", "admin:ops@motc.ug");
+      await repos.orders.update(next, next.history.at(-1)!);
+      expect((await repos.orders.findByRef(order.ref))?.history.at(-1)).toMatchObject({ actor: "admin:ops@motc.ug", reason: "manual check" });
+    });
+
     it("persists the preimage set on completion", async () => {
       let order = await saved();
       for (const to of ["FUNDED", "PAYING_OUT", "COMPLETED"] as const) {

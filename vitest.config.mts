@@ -13,5 +13,7 @@ export default defineConfig({
     include: ["**/*.test.ts"],
     exclude: ["node_modules/**", ".next/**"],
     globalSetup: ["./tests/global-setup.ts"],
+    // Integration tests hit real Postgres/Redis/LND; 5s is too tight when the machine is busy.
+    testTimeout: 20_000,
   },
 });

@@ -19,6 +19,8 @@ export interface StatusChange {
   to: OrderStatus;
   at: string;
   reason?: string;
+  /** Who made the change: "system" (default) or "admin:<email>". */
+  actor?: string;
 }
 
 export interface Order {

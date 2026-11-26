@@ -1,0 +1,25 @@
+# MOTC documentation
+
+Documentation for MOTC Uganda, a Bitcoin OTC desk that buys and sells sats over Lightning against MTN and Airtel mobile money.
+
+| Document | What it covers | Read it if you are… |
+|---|---|---|
+| [Software Requirements Specification](srs.md) | What the system must do: features, business rules, non-functional requirements, with implementation status and open questions | product, design, QA, stakeholders |
+| [System overview](architecture/overview.md) | Context diagram, containers, codebase map, tech stack, environments | anyone new to the project |
+| [Backend architecture](architecture/backend.md) | Layers, services, API routes, jobs and worker, providers, callbacks, security, configuration, testing | backend engineers |
+| [Frontend architecture](architecture/frontend.md) | Routes, feature folders, state and data fetching, live updates, UI system, ops console | frontend engineers, designers |
+| [Payment flows](payment-flows.md) | Buy and sell step by step, order statuses, callbacks, ops actions, double-payment guards | everyone touching money movement |
+| [Database](database.md) | ERD, every table and column, enums, repositories | backend engineers, data/ops |
+| [Code walkthrough](code-walkthrough.md) | Line-by-line tour of the quote and order code path | engineers learning the codebase |
+
+Diagrams are written in [Mermaid](https://mermaid.js.org) and render on GitHub and in VS Code's Markdown preview.
+
+## Keeping these docs current
+
+Any change to behaviour, routes, contracts, schema, environment variables or architecture updates the matching document in the same change. The mapping from code area to document is in the project [`CLAUDE.md`](../CLAUDE.md). Each update gets a line in the changelog below.
+
+## Changelog
+
+| Date | Change |
+|---|---|
+| 2026-11-25 | Initial documentation set: SRS, system overview, backend and frontend architecture, payment flows, database ERD, code walkthrough. Converted from the earlier architecture, flows, walkthrough and ERD pages and brought up to date with commit `7615d93` (provider webhooks and ops console). |

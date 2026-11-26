@@ -1,5 +1,6 @@
 import { providerFetch } from "../../provider-error";
 import type { MobileMoneyProvider, MomoRequest, MomoStatus, MomoStatusResult } from "../mobile-money-provider";
+import { parseBalance } from "../parse-balance";
 import { TokenCache } from "../token-cache";
 
 export interface AirtelConfig {
@@ -62,6 +63,12 @@ export class AirtelMoneyProvider implements MobileMoneyProvider {
 
   getTransferStatus(providerRef: string) {
     return this.status(`/standard/v1/disbursements/${providerRef}`);
+  }
+
+  async getPayoutBalanceUgx() {
+    const res = await providerFetch("airtel", `${this.config.baseUrl}/standard/v1/users/balance`, { headers: await this.headers() });
+    const body = (await res.json()) as { data?: { balance?: string | number } };
+    return parseBalance("airtel", body.data?.balance);
   }
 
   private async status(path: string): Promise<MomoStatusResult> {

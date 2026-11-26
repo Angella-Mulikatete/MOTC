@@ -1,5 +1,6 @@
 import { ProviderError, providerFetch } from "../../provider-error";
 import type { MobileMoneyProvider, MomoRequest, MomoStatus, MomoStatusResult } from "../mobile-money-provider";
+import { parseBalance } from "../parse-balance";
 import { referenceUuid } from "../reference-id";
 import { TokenCache } from "../token-cache";
 
@@ -55,6 +56,14 @@ export class MtnMomoProvider implements MobileMoneyProvider {
 
   getTransferStatus(providerRef: string) {
     return this.status("disbursement", "transfer", providerRef);
+  }
+
+  async getPayoutBalanceUgx() {
+    const res = await providerFetch("mtn", `${this.config.baseUrl}/disbursement/v1_0/account/balance`, {
+      headers: await this.headers("disbursement"),
+    });
+    const body = (await res.json()) as { availableBalance?: string };
+    return parseBalance("mtn", body.availableBalance);
   }
 
   private async submit(product: Product, resource: string, input: MomoRequest, party: "payer" | "payee") {

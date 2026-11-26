@@ -3,6 +3,7 @@ import {
   generateOrderRef,
   IllegalTransitionError,
   isOrderRef,
+  orderRefFrom,
   isTerminal,
   ORDER_STATUSES,
   toStage,
@@ -65,5 +66,17 @@ describe("order refs", () => {
 
   it.each(["MOTC-ABC12O", "motc-abc234", "MOTC-ABCD"])("rejects %s", (ref) => {
     expect(isOrderRef(ref)).toBe(false);
+  });
+});
+
+describe("orderRefFrom", () => {
+  it.each([
+    ["MOTC-7KQ2X9", "MOTC-7KQ2X9"],
+    ["MOTC-7KQ2X9-C", "MOTC-7KQ2X9"],
+    ["motc-7kq2x9-R1a2b-D", "MOTC-7KQ2X9"],
+    ["not-a-ref", undefined],
+    ["MOTC-7KQ", undefined],
+  ])("%s → %s", (input, expected) => {
+    expect(orderRefFrom(input)).toBe(expected);
   });
 });

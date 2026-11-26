@@ -15,6 +15,20 @@
       "when": 1795602912074,
       "tag": "0001_wooden_carmella_unuscione",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795610273661,
+      "tag": "0002_worthless_zarek",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795628961519,
+      "tag": "0003_spotty_magus",
+      "breakpoints": true
     }
   ]
 }

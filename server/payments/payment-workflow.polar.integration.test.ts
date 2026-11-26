@@ -40,6 +40,7 @@ const confirmingMomo: MobileMoneyProvider = {
   getCollectionStatus: async () => ({ status: "SUCCESSFUL" }),
   transfer: async ({ reference }) => ({ providerRef: `${reference}-D` }),
   getTransferStatus: async () => ({ status: "SUCCESSFUL" }),
+  getPayoutBalanceUgx: async () => 10_000_000,
 };
 
 /** Minimal LNURL-pay server (LUD-06/16) issuing bob's invoices with the metadata hash. */

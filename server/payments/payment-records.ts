@@ -28,6 +28,7 @@ export interface LnPaymentRecord {
 export interface PaymentRecordRepository {
   /** Upsert by providerRef. */
   saveMomo(record: MomoTxRecord): Promise<void>;
+  /** The latest record for this order and direction (a retried payout adds a new one). */
   findMomoFor(orderRef: string, direction: MomoTxRecord["direction"]): Promise<MomoTxRecord | undefined>;
   /** Upsert by orderRef (one payout per order). */
   saveLnPayment(record: LnPaymentRecord): Promise<void>;
@@ -45,7 +46,7 @@ export class InMemoryPaymentRecordRepository implements PaymentRecordRepository 
   }
 
   async findMomoFor(orderRef: string, direction: MomoTxRecord["direction"]) {
-    return [...this.momo.values()].find((r) => r.orderRef === orderRef && r.direction === direction);
+    return [...this.momo.values()].reverse().find((r) => r.orderRef === orderRef && r.direction === direction);
   }
 
   async saveLnPayment(record: LnPaymentRecord) {

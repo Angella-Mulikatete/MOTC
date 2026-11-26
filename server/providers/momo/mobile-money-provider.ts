@@ -26,4 +26,6 @@ export interface MobileMoneyProvider {
   /** Pays UGX from the desk's disbursement account to the user. */
   transfer(input: MomoRequest): Promise<{ providerRef: string }>;
   getTransferStatus(providerRef: string): Promise<MomoStatusResult>;
+  /** Spendable balance of the desk's disbursement (payout) account, in the account currency. */
+  getPayoutBalanceUgx(): Promise<number>;
 }

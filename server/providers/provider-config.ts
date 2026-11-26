@@ -16,6 +16,11 @@ const schema = z
     MAX_PAYOUT_SATS: int(100_000),
     LIGHTNING_FEE_CAP_BPS: int(50),
     LIGHTNING_MIN_FEE_CAP_SATS: int(10),
+    /** Treasury: below these floats the matching side pauses (buy ← Lightning, sell ← MoMo). */
+    TREASURY_MIN_LIGHTNING_SATS: int(200_000),
+    TREASURY_MIN_MOMO_UGX: int(1_000_000),
+    /** Reconciliation circuit breaker: this many open findings on a side pause it. */
+    RECONCILE_PAUSE_AFTER: int(3),
     /** Let the Lightning address resolver call http://localhost servers (regtest testing only). */
     LNURL_ALLOW_HTTP: flag,
 
@@ -45,6 +50,12 @@ const schema = z
     AIRTEL_CLIENT_ID: z.string().optional(),
     AIRTEL_CLIENT_SECRET: z.string().optional(),
     AIRTEL_ENCRYPTED_PIN: z.string().optional(),
+
+    /** Secret token appended to the registered callback URLs (?token=…). */
+    MTN_CALLBACK_TOKEN: z.string().min(24).optional(),
+    AIRTEL_CALLBACK_TOKEN: z.string().min(24).optional(),
+    /** Blink webhook signing secret from the dashboard (whsec_…). Without it Blink callbacks are rejected. */
+    BLINK_WEBHOOK_SECRET: z.string().startsWith("whsec_").optional(),
   })
   .transform((env) => ({
     ...env,
