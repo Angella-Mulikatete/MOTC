@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MOTC Uganda
 
-## Getting Started
+Bitcoin, the mobile-money way. MOTC is an OTC desk where people in Uganda **buy** sats with MTN or Airtel mobile money and receive them over Lightning, or **sell** sats over Lightning and receive Uganda shillings on their phone. Staff monitor orders and resolve exceptions in an ops console at `/admin`.
 
-First, run the development server:
+Built with Next.js 16, React 19, TypeScript, PostgreSQL (Drizzle), Redis (BullMQ) and Bun.
+
+## Documentation
+
+Start at [`docs/`](docs/README.md):
+
+- [Software Requirements Specification](docs/srs.md)
+- [System overview](docs/architecture/overview.md) · [Backend](docs/architecture/backend.md) · [Frontend](docs/architecture/frontend.md)
+- [Payment flows](docs/payment-flows.md) · [Database](docs/database.md) · [Code walkthrough](docs/code-walkthrough.md)
+
+## Getting started
+
+Requirements: [Bun](https://bun.sh) 1.3+, [Docker](https://www.docker.com) (for Postgres and Redis).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
+cp .env.example .env.local        # then fill in the values you need (see below)
+bun run services:up               # Postgres on localhost:5433, Redis on localhost:6380
+bun run db:migrate                # create the tables
+bun dev                           # web app on http://localhost:3000
+bun run worker                    # in a second terminal: runs background jobs (needed when REDIS_URL is set)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Quickest possible start:** leave `DATABASE_URL` and `REDIS_URL` unset. The app then runs on in-memory storage with in-process jobs, every provider is a mock, and a simulator moves orders through their statuses. Only `bun dev` is needed.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Minimum `.env.local` for the full local setup
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | `postgres://motc:motc@localhost:5433/motc` |
+| `REDIS_URL` | `redis://localhost:6380` |
+| `MSISDN_ENCRYPTION_KEY` | 32 random bytes, base64: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+| `ADMIN_SECRET` | same format; enables the ops console |
 
-## Learn More
+Payment providers default to mocks. To use real sandboxes (MTN MoMo, Airtel UAT, Blink staging, LND on Polar regtest), see the provider sections of [`.env.example`](.env.example) and [Backend architecture: providers](docs/architecture/backend.md#providers).
 
-To learn more about Next.js, take a look at the following resources:
+### Ops console
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+bun run admin:create      # prints a one-time password and a TOTP secret for your authenticator app
+```
+Then sign in at <http://localhost:3000/admin/login>.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
+| Command | Does |
+|---|---|
+| `bun dev` / `bun run build` / `bun start` | Next.js dev server, production build, production server |
+| `bun run worker` | Background job worker |
+| `bun run test:unit` | Unit tests (no services needed) |
+| `bun run test:integration` | Integration tests against Postgres, Redis and LND (needs `.env.test.local`) |
+| `bun run typecheck` / `bun run lint` | TypeScript and ESLint |
+| `bun run services:up` / `services:down` | Start/stop Postgres and Redis in Docker |
+| `bun run db:generate` / `db:migrate` / `db:studio` | Drizzle migrations and data browser |
+| `bun run mtn:sandbox` | Create MTN MoMo sandbox API users and keys |
+| `bun run polar:setup` | Fund Polar regtest Lightning nodes and open a channel |
+| `bun run admin:create` | Create an ops console account |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Contributing
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Keep the docs current: any change to behaviour, routes, schema, environment variables or architecture updates the matching file in `docs/` in the same change. See [`CLAUDE.md`](CLAUDE.md) for the mapping.

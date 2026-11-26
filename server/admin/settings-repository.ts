@@ -1,24 +1,65 @@
 import type { Side } from "@/core/trade/types";
 
+export interface SideStatus {
+  paused: boolean;
+  reason?: string;
+  /** Who paused it: an admin email, or a `system:` job (treasury, reconcile). */
+  by?: string;
+  at?: string;
+}
+
 /** Circuit breaker: when a side is paused, no new quotes are issued for it. */
-export type TradingStatus = Record<Side, { paused: boolean; reason?: string; by?: string; at?: string }>;
+export type TradingStatus = Record<Side, SideStatus>;
 
 export const TRADING_OPEN: TradingStatus = { buy: { paused: false }, sell: { paused: false } };
 
-/** Runtime switches ops can change without a deploy (doc: freeze trading). */
+export type FloatAccount = "lightning" | "mtn" | "airtel";
+
+/** One float balance as last seen by the treasury check. */
+export interface FloatReading {
+  account: FloatAccount;
+  unit: "sats" | "ugx";
+  /** Undefined when the provider could not be reached. */
+  balance?: number;
+  min: number;
+  low: boolean;
+  error?: string;
+}
+
+export interface TreasurySnapshot {
+  at: string;
+  readings: FloatReading[];
+}
+
+/** Runtime switches and readings ops can see and change without a deploy. */
 export interface SettingsRepository {
   getTrading(): Promise<TradingStatus>;
-  setTrading(status: TradingStatus, by: string): Promise<void>;
+  /** Changes one side only, so concurrent writers to the other side can't clobber it. */
+  setSide(side: Side, status: SideStatus, by: string): Promise<void>;
+  getTreasury(): Promise<TreasurySnapshot | undefined>;
+  setTreasury(snapshot: TreasurySnapshot): Promise<void>;
 }
 
 export class InMemorySettingsRepository implements SettingsRepository {
   private trading: TradingStatus = TRADING_OPEN;
+  private treasury?: TreasurySnapshot;
+  /** Who made the last trading change (mirrors app_settings.updated_by). */
+  updatedBy?: string;
 
   async getTrading() {
     return this.trading;
   }
 
-  async setTrading(status: TradingStatus) {
-    this.trading = status;
+  async setSide(side: Side, status: SideStatus, by: string) {
+    this.trading = { ...this.trading, [side]: status };
+    this.updatedBy = by;
+  }
+
+  async getTreasury() {
+    return this.treasury;
+  }
+
+  async setTreasury(snapshot: TreasurySnapshot) {
+    this.treasury = snapshot;
   }
 }

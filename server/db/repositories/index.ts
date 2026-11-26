@@ -7,9 +7,11 @@ import { InMemoryProviderEventRepository, type ProviderEventRepository } from "@
 import { InMemoryOrderRepository, type OrderRepository } from "@/server/orders/order-repository";
 import { InMemoryPaymentRecordRepository, type PaymentRecordRepository } from "@/server/payments/payment-records";
 import { InMemoryQuoteRepository, type QuoteRepository } from "@/server/quotes/quote-repository";
+import { InMemoryFindingRepository, type FindingRepository } from "@/server/reconciliation/finding-repository";
 import { InMemorySupportRepository, type SupportRepository } from "@/server/support/support-repository";
 import { getDb } from "../client";
 import { DrizzleAdminUserRepository, DrizzleSettingsRepository } from "./drizzle-admin-repositories";
+import { DrizzleFindingRepository } from "./drizzle-finding-repository";
 import { DrizzleOrderRepository } from "./drizzle-order-repository";
 import { DrizzlePaymentRecordRepository } from "./drizzle-payment-record-repository";
 import { DrizzleProviderEventRepository } from "./drizzle-provider-event-repository";
@@ -24,6 +26,7 @@ export interface Repositories {
   events: ProviderEventRepository;
   admins: AdminUserRepository;
   settings: SettingsRepository;
+  findings: FindingRepository;
 }
 
 /** Abstract factory: Postgres when DATABASE_URL is set, in-memory otherwise (tests, quick dev). */
@@ -38,6 +41,7 @@ export function createRepositories(): Repositories {
       events: new InMemoryProviderEventRepository(),
       admins: new InMemoryAdminUserRepository(),
       settings: new InMemorySettingsRepository(),
+      findings: new InMemoryFindingRepository(),
     };
   }
   const db = getDb(DATABASE_URL);
@@ -49,6 +53,7 @@ export function createRepositories(): Repositories {
     events: new DrizzleProviderEventRepository(db),
     admins: new DrizzleAdminUserRepository(db),
     settings: new DrizzleSettingsRepository(db),
+    findings: new DrizzleFindingRepository(db),
   };
 }
 

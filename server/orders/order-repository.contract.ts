@@ -119,6 +119,7 @@ export function repositoryContract(name: string, setup: () => Promise<RepoPair>)
       expect((await repos.orders.list({})).map((o) => o.ref)).toEqual([b.ref, a.ref]);
       expect((await repos.orders.list({ statuses: ["FUNDED"] })).map((o) => o.ref)).toEqual([b.ref]);
       expect((await repos.orders.list({ updatedBefore: new Date(iso(1_000)) })).map((o) => o.ref)).toEqual([a.ref]);
+      expect((await repos.orders.list({ updatedAfter: new Date(iso(1_000)) })).map((o) => o.ref)).toEqual([b.ref]);
       expect((await repos.orders.list({ search: a.ref.slice(-4).toLowerCase() })).map((o) => o.ref)).toEqual([a.ref]);
       expect(await repos.orders.list({ statuses: ["FUNDED"] })).toEqual([
         { ref: b.ref, side: "buy", status: "FUNDED", network: "mtn", valueUgx: 200_000, sats: 60_606, createdAt: b.createdAt, updatedAt: funded.updatedAt },

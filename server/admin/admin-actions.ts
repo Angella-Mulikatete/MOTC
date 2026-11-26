@@ -2,6 +2,7 @@ import type { Side } from "@/core/trade/types";
 import { HttpError } from "@/server/lib/http";
 import type { OrderService } from "@/server/orders/order-service";
 import type { PaymentWorkflow } from "@/server/payments/payment-workflow";
+import type { FindingRepository } from "@/server/reconciliation/finding-repository";
 import type { AdminUser } from "./admin-user-repository";
 import type { SettingsRepository } from "./settings-repository";
 
@@ -16,6 +17,7 @@ export class AdminActions {
       orders: OrderService;
       workflow: Pick<PaymentWorkflow, "retryPayout">;
       settings: SettingsRepository;
+      findings: Pick<FindingRepository, "resolve">;
     },
   ) {}
 
@@ -36,9 +38,15 @@ export class AdminActions {
 
   async setTradingPaused(admin: AdminUser, side: Side, paused: boolean, reason: string) {
     this.authorize(admin, reason);
-    const current = await this.deps.settings.getTrading();
     const entry = paused ? { paused, reason: reason.trim(), by: admin.email, at: new Date().toISOString() } : { paused: false };
-    await this.deps.settings.setTrading({ ...current, [side]: entry }, actorOf(admin));
+    await this.deps.settings.setSide(side, entry, actorOf(admin));
+  }
+
+  /** Closes a reconciliation finding. Any money fix (refund, retry) is a separate, audited order action. */
+  async resolveFinding(admin: AdminUser, id: string, reason: string) {
+    this.authorize(admin, reason);
+    const resolved = await this.deps.findings.resolve(id, actorOf(admin), reason.trim(), new Date());
+    if (!resolved) throw new HttpError(404, "That finding is already resolved");
   }
 
   private authorize(admin: AdminUser, reason: string) {

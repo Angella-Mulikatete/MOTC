@@ -22,6 +22,13 @@
       "when": 1795610273661,
       "tag": "0002_worthless_zarek",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795628961519,
+      "tag": "0003_spotty_magus",
+      "breakpoints": true
     }
   ]
 }

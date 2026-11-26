@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { AdminUser, AdminUserRepository, NewAdminUser } from "@/server/admin/admin-user-repository";
-import { TRADING_OPEN, type SettingsRepository, type TradingStatus } from "@/server/admin/settings-repository";
+import type { Side } from "@/core/trade/types";
+import { TRADING_OPEN, type SettingsRepository, type SideStatus, type TradingStatus, type TreasurySnapshot } from "@/server/admin/settings-repository";
 import type { Db } from "../client";
 import { adminUsers, appSettings } from "../schema";
 
@@ -50,19 +51,37 @@ export class DrizzleAdminUserRepository implements AdminUserRepository {
 }
 
 const TRADING_KEY = "trading";
+const TREASURY_KEY = "treasury";
 
 export class DrizzleSettingsRepository implements SettingsRepository {
   constructor(private readonly db: Db) {}
 
   async getTrading() {
-    const [row] = await this.db.select().from(appSettings).where(eq(appSettings.key, TRADING_KEY)).limit(1);
-    return (row?.value as TradingStatus | undefined) ?? TRADING_OPEN;
+    return { ...TRADING_OPEN, ...((await this.get(TRADING_KEY)) as Partial<TradingStatus> | undefined) };
   }
 
-  async setTrading(status: TradingStatus, by: string) {
+  /** Merges one side into the stored JSON in a single statement (`||` replaces that key only). */
+  async setSide(side: Side, status: SideStatus, by: string) {
+    const entry = sql`jsonb_build_object(${side}::text, ${JSON.stringify(status)}::jsonb)`;
     await this.db
       .insert(appSettings)
-      .values({ key: TRADING_KEY, value: status, updatedBy: by })
-      .onConflictDoUpdate({ target: appSettings.key, set: { value: status, updatedBy: by, updatedAt: new Date() } });
+      .values({ key: TRADING_KEY, value: sql`${JSON.stringify(TRADING_OPEN)}::jsonb || ${entry}`, updatedBy: by })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value: sql`${appSettings.value} || ${entry}`, updatedBy: by, updatedAt: new Date() } });
+  }
+
+  async getTreasury() {
+    return (await this.get(TREASURY_KEY)) as TreasurySnapshot | undefined;
+  }
+
+  async setTreasury(snapshot: TreasurySnapshot) {
+    await this.db
+      .insert(appSettings)
+      .values({ key: TREASURY_KEY, value: snapshot, updatedBy: "system:treasury" })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value: snapshot, updatedAt: new Date() } });
+  }
+
+  private async get(key: string) {
+    const [row] = await this.db.select().from(appSettings).where(eq(appSettings.key, key)).limit(1);
+    return row?.value;
   }
 }

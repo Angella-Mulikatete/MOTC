@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, lt, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lt, type SQL } from "drizzle-orm";
 import type { Order, StatusChange } from "@/core/orders";
 import type { MsisdnCipher } from "@/server/lib/msisdn-cipher";
 import {
@@ -123,10 +123,11 @@ export class DrizzleOrderRepository implements OrderRepository {
     return row?.ref;
   }
 
-  async list({ statuses, updatedBefore, search, limit = 100 }: OrderQuery): Promise<OrderSummary[]> {
+  async list({ statuses, updatedBefore, updatedAfter, search, limit = 100 }: OrderQuery): Promise<OrderSummary[]> {
     const where: SQL[] = [];
     if (statuses?.length) where.push(inArray(orders.status, statuses));
     if (updatedBefore) where.push(lt(orders.updatedAt, updatedBefore));
+    if (updatedAfter) where.push(gte(orders.updatedAt, updatedAfter));
     // Strip LIKE wildcards so user input only ever matches literally.
     if (search) where.push(ilike(orders.ref, `%${search.replace(/[%_\\]/g, "")}%`));
 

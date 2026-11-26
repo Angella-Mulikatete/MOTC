@@ -25,5 +25,8 @@ export const sessionTokens = () => singleton("admin-sessions", () => new Session
 export const adminActions = () =>
   singleton(
     "admin-actions",
-    () => new AdminActions({ orders: orderService, workflow: paymentWorkflow, settings: getRepositories().settings }),
+    () => {
+      const { settings, findings } = getRepositories();
+      return new AdminActions({ orders: orderService, workflow: paymentWorkflow, settings, findings });
+    },
   );

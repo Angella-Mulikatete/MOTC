@@ -69,6 +69,16 @@ describe("MtnMomoProvider", () => {
     await expect(new MtnMomoProvider(config).getCollectionStatus("ref-1")).resolves.toEqual(expected);
   });
 
+  it("reads the disbursement account balance, and treats an unreadable one as a retryable error", async () => {
+    const requests = stubFetch((m, u) => tokenRoute(m, u) ?? [200, { availableBalance: "1250000", currency: "UGX" }]);
+    await expect(new MtnMomoProvider(config).getPayoutBalanceUgx()).resolves.toBe(1_250_000);
+    expect(requests.at(-1)!.url).toBe(`${BASE}/disbursement/v1_0/account/balance`);
+    expect(requests.at(-1)!.headers).toMatchObject({ Authorization: "Bearer tok-dis", "Ocp-Apim-Subscription-Key": "dis-sub" });
+
+    stubFetch((m, u) => tokenRoute(m, u) ?? [200, { currency: "UGX" }]);
+    await expect(new MtnMomoProvider(config).getPayoutBalanceUgx()).rejects.toMatchObject({ retryable: true });
+  });
+
   it("marks 5xx as retryable and 4xx as final", async () => {
     stubFetch((m, u) => tokenRoute(m, u) ?? [503, { message: "down" }]);
     await expect(new MtnMomoProvider(config).getTransferStatus("x")).rejects.toMatchObject({ retryable: true, status: 503 });
