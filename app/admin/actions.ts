@@ -77,3 +77,12 @@ export async function tradingAction(_: ActionState, form: FormData): Promise<Act
     return `${side === "buy" ? "Buying" : "Selling"} ${paused ? "paused" : "resumed"}.`;
   });
 }
+
+export async function resolveFindingAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const admin = await authorizeAction("operator");
+    await adminActions().resolveFinding(admin, field(form, "id"), field(form, "reason"));
+    refresh();
+    return "Finding resolved.";
+  });
+}

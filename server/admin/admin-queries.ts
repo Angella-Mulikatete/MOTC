@@ -1,6 +1,5 @@
 import { isTerminal, ORDER_STATUSES } from "@/core/orders";
 import { getRepositories } from "@/server/db/repositories";
-import { getLightningProvider } from "@/server/providers";
 import { maskMsisdn } from "@/server/orders/to-public-order";
 import type { AdminUser } from "./admin-user-repository";
 
@@ -25,26 +24,28 @@ export const adminQueries = {
     const repos = getRepositories();
     const order = await repos.orders.findByRef(ref);
     if (!order) return undefined;
-    const [collection, payout, lnPayment, events] = await Promise.all([
+    const [collection, payout, lnPayment, events, findings] = await Promise.all([
       repos.payments.findMomoFor(ref, "collect"),
       repos.payments.findMomoFor(ref, "payout"),
       repos.payments.findLnPayment(ref),
       repos.events.listForOrder(ref),
+      repos.findings.listForOrder(ref),
     ]);
     // Operators see the full number (needed for manual refunds); viewers only the masked one.
     const phone = viewer.role === "operator" ? `+${order.msisdn}` : maskMsisdn(order.msisdn);
-    return { order: { ...order, msisdn: undefined }, phone, collection, payout, lnPayment, events };
+    return { order: { ...order, msisdn: undefined }, phone, collection, payout, lnPayment, events, findings };
   },
 
   trading: () => getRepositories().settings.getTrading(),
 
-  /** Lightning float; undefined if the provider can't be reached right now. */
-  async lightningBalanceSats() {
-    try {
-      return await getLightningProvider().getBalanceSats();
-    } catch {
-      return undefined;
-    }
+  /** Float balances as of the worker's last treasury check (undefined until it has run). */
+  treasury: () => getRepositories().settings.getTreasury(),
+
+  /** Open reconciliation findings, and the most recently resolved ones. */
+  async findings() {
+    const { findings } = getRepositories();
+    const [open, resolved] = await Promise.all([findings.list({ open: true, limit: 200 }), findings.list({ open: false, limit: 20 })]);
+    return { open, resolved };
   },
 };
 

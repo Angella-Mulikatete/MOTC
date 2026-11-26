@@ -17,6 +17,8 @@ export interface OrderQuery {
   statuses?: OrderStatus[];
   /** Only orders whose last change is older than this ("stuck"). */
   updatedBefore?: Date;
+  /** Only orders changed at or after this (reconciliation window). */
+  updatedAfter?: Date;
   /** Case-insensitive substring of the order ref. */
   search?: string;
   limit?: number;
@@ -98,10 +100,11 @@ export class InMemoryOrderRepository implements OrderRepository {
     return [...this.orders.values()].find((o) => o.invoice?.paymentHash === paymentHash)?.ref;
   }
 
-  async list({ statuses, updatedBefore, search, limit = 100 }: OrderQuery) {
+  async list({ statuses, updatedBefore, updatedAfter, search, limit = 100 }: OrderQuery) {
     return [...this.orders.values()]
       .filter((o) => !statuses?.length || statuses.includes(o.status))
       .filter((o) => !updatedBefore || new Date(o.updatedAt) < updatedBefore)
+      .filter((o) => !updatedAfter || new Date(o.updatedAt) >= updatedAfter)
       .filter((o) => !search || o.ref.toLowerCase().includes(search.toLowerCase()))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .slice(0, limit)

@@ -46,6 +46,10 @@ class ScriptedMomo implements MobileMoneyProvider {
   async getTransferStatus() {
     return this.transfers.shift() ?? { status: "PENDING" as const };
   }
+  balanceUgx = 10_000_000;
+  async getPayoutBalanceUgx() {
+    return this.balanceUgx;
+  }
 }
 
 class ScriptedLightning implements LightningProvider {
@@ -63,8 +67,9 @@ class ScriptedLightning implements LightningProvider {
     this.paid.push(bolt11);
     return this.payResults.shift() ?? { status: "PENDING" as const };
   }
+  balanceSats = 10_000_000;
   async getBalanceSats() {
-    return 1;
+    return this.balanceSats;
   }
 }
 
@@ -387,5 +392,33 @@ describe("ops payout retries", () => {
   it("refuse to retry an order that is not in review", async () => {
     const order = await newOrder("sell");
     await expect(workflow.retryPayout(order.ref, "admin:ops@motc.ug", "nope")).rejects.toThrow(/Illegal order transition/);
+  });
+});
+
+describe("payout float preflight", () => {
+  it("sends a buy to review instead of paying when the Lightning float can't cover sats + fee cap", async () => {
+    const order = await newOrder("buy");
+    lightning.balanceSats = order.quote.sats; // no room for the routing fee cap
+    momo.collections = [{ status: "SUCCESSFUL" }];
+    await step(); // collect-momo
+    await step(); // confirm → FUNDED
+    await step(); // pay-lightning: preflight fails
+
+    expect(await status(order.ref)).toBe("NEEDS_REVIEW");
+    expect(lightning.paid).toEqual([]);
+    expect(resolverCalls).toBe(0);
+    expect((await service.peek(order.ref))?.history.at(-1)?.reason).toMatch(/^Lightning float too low: payout needs up to \d+ sats, balance \d+ sats$/);
+  });
+
+  it("sends a sell to review instead of transferring when the MoMo float is too low", async () => {
+    const order = await newOrder("sell");
+    momo.balanceUgx = 1_000;
+    lightning.invoiceStatuses = ["PAID"];
+    await step(); // watch → FUNDED
+    await step(); // pay-momo: preflight fails
+
+    expect(await status(order.ref)).toBe("NEEDS_REVIEW");
+    expect(momo.calls).toEqual([]);
+    expect((await service.peek(order.ref))?.history.at(-1)?.reason).toBe("Mobile money float too low: payout 191000 UGX, balance 1000 UGX");
   });
 });

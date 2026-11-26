@@ -9,6 +9,7 @@ import { QuoteService } from "@/server/quotes/quote-service";
 import { MockRateProvider } from "@/server/rates/mock-rate-provider";
 import { AdminActions } from "./admin-actions";
 import type { AdminUser } from "./admin-user-repository";
+import { InMemoryFindingRepository } from "@/server/reconciliation/finding-repository";
 import { InMemorySettingsRepository } from "./settings-repository";
 
 const admin = (role: AdminUser["role"]): AdminUser => ({
@@ -35,8 +36,9 @@ async function setup() {
   await repo.insert(order);
   const retried: string[] = [];
   const settings = new InMemorySettingsRepository();
-  const actions = new AdminActions({ orders, settings, workflow: { retryPayout: async (ref) => void retried.push(ref) } });
-  return { actions, orders, order, retried, settings };
+  const findings = new InMemoryFindingRepository();
+  const actions = new AdminActions({ orders, settings, findings, workflow: { retryPayout: async (ref) => void retried.push(ref) } });
+  return { actions, orders, order, retried, settings, findings };
 }
 
 describe("AdminActions", () => {
@@ -61,5 +63,16 @@ describe("AdminActions", () => {
     expect(await settings.getTrading()).toMatchObject({ buy: { paused: true, reason: "MoMo float low", by: "ops@motc.ug" }, sell: { paused: false } });
     await actions.setTradingPaused(admin("operator"), "buy", false, "Float topped up");
     expect((await settings.getTrading()).buy.paused).toBe(false);
+  });
+
+  it("resolves a reconciliation finding once, recording the operator and reason", async () => {
+    const { actions, findings } = await setup();
+    await findings.record({ orderRef: "MOTC-AAA222", side: "buy", kind: "paid_not_progressed", detail: "x" }, new Date());
+    const [{ id }] = await findings.list({ open: true });
+
+    await expect(actions.resolveFinding(admin("viewer"), id, "Refunded by MTN")).rejects.toMatchObject({ status: 403 });
+    await actions.resolveFinding(admin("operator"), id, "  Refunded by MTN  ");
+    expect(findings.findings[0]).toMatchObject({ resolvedBy: "admin:ops@motc.ug", resolution: "Refunded by MTN" });
+    await expect(actions.resolveFinding(admin("operator"), id, "Refunded by MTN")).rejects.toMatchObject({ status: 404 });
   });
 });

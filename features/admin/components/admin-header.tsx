@@ -7,6 +7,7 @@ import { currentAdmin } from "@/server/admin/current-admin";
 
 const NAV = [
   { href: "/admin", label: "Orders" },
+  { href: "/admin/reconciliation", label: "Reconciliation" },
   { href: "/admin/settings", label: "Trading & float" },
 ];
 

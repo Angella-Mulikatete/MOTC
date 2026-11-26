@@ -5,8 +5,11 @@ import { transition } from "@/core/orders";
 import { MsisdnCipher } from "@/server/lib/msisdn-cipher";
 import { makeOrder, makeQuote, repositoryContract } from "@/server/orders/order-repository.contract";
 import { paymentRecordsContract } from "@/server/payments/payment-records.contract";
+import { findingRepositoryContract } from "@/server/reconciliation/finding-repository.contract";
 import { orders } from "../schema";
 import { closeTestDb, resetTestDb, testDatabaseUrl, testDb } from "../test-database";
+import { DrizzleSettingsRepository } from "./drizzle-admin-repositories";
+import { DrizzleFindingRepository } from "./drizzle-finding-repository";
 import { DrizzleOrderRepository } from "./drizzle-order-repository";
 import { DrizzlePaymentRecordRepository } from "./drizzle-payment-record-repository";
 import { DrizzleQuoteRepository } from "./drizzle-quote-repository";
@@ -34,8 +37,27 @@ describe.skipIf(!testDatabaseUrl)("Postgres (Drizzle)", () => {
     return { repo: new DrizzlePaymentRecordRepository(testDb()), order };
   });
 
+  findingRepositoryContract("drizzle", async () => {
+    await resetTestDb(testDb());
+    return new DrizzleFindingRepository(testDb());
+  });
+
   describe("Postgres-specific guarantees", () => {
     beforeEach(() => resetTestDb(testDb()));
+
+    it("updates one trading side without touching the other, and stores the treasury snapshot", async () => {
+      const settings = new DrizzleSettingsRepository(testDb());
+      expect(await settings.getTrading()).toEqual({ buy: { paused: false }, sell: { paused: false } });
+
+      await settings.setSide("buy", { paused: true, reason: "Float low", by: "system:treasury" }, "system:treasury");
+      await settings.setSide("sell", { paused: true, reason: "Hold", by: "ops@motc.ug" }, "admin:ops@motc.ug");
+      await settings.setSide("buy", { paused: false }, "system:treasury");
+      expect(await settings.getTrading()).toEqual({ buy: { paused: false }, sell: { paused: true, reason: "Hold", by: "ops@motc.ug" } });
+
+      const snapshot = { at: "2026-11-25T10:00:00.000Z", readings: [{ account: "lightning" as const, unit: "sats" as const, balance: 5, min: 10, low: true }] };
+      await settings.setTreasury(snapshot);
+      expect(await settings.getTreasury()).toEqual(snapshot);
+    });
 
     it("stores phone numbers encrypted, with a searchable hash", async () => {
       const { orders: orderRepo, quotes } = repos();

@@ -143,7 +143,9 @@ export class PaymentWorkflow {
 
     // Reuse the stored invoice unless the last attempt definitively failed (then it was never paid).
     const stored = await this.deps.records.findLnPayment(ref);
-    const record = stored && stored.status !== "FAILED" ? stored : await this.resolvePayout(order, stored?.attempts ?? 0);
+    const fresh = !stored || stored.status === "FAILED";
+    if (fresh && !(await this.lightningFloatCovers(order))) return;
+    const record = fresh ? await this.resolvePayout(order, stored?.attempts ?? 0) : stored;
     if (!record) return; // resolver refused: order already moved to review
 
     const result = await this.deps.lightning.payInvoice({ bolt11: record.bolt11, maxFeeSats: feeCapFor(record.amountSats, this.deps.limits) });
@@ -214,6 +216,11 @@ export class PaymentWorkflow {
     const amountUgx = order.quote.youReceive.value;
     const existing = await this.deps.records.findMomoFor(ref, "payout");
     if (!existing || existing.status === "FAILED") {
+      const balance = await this.deps.momo(order.network).getPayoutBalanceUgx();
+      if (balance < amountUgx) {
+        await this.deps.orders.advance(ref, "NEEDS_REVIEW", `Mobile money float too low: payout ${amountUgx} UGX, balance ${balance} UGX`);
+        return;
+      }
       // Retrying a definite failure needs a fresh reference: the old one is spent at the provider.
       const reference = existing ? `${ref}-R${this.now().toString(36).toUpperCase()}` : ref;
       const { providerRef } = await this.deps.momo(order.network).transfer({ msisdn: order.msisdn, amountUgx, reference });
@@ -244,6 +251,15 @@ export class PaymentWorkflow {
   }
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
+
+  /** Payout preflight: nothing is sent on a guess. A float that can't cover it sends the order to review. */
+  private async lightningFloatCovers(order: Order) {
+    const needed = order.quote.sats + feeCapFor(order.quote.sats, this.deps.limits);
+    const balance = await this.deps.lightning.getBalanceSats();
+    if (balance >= needed) return true;
+    await this.deps.orders.advance(order.ref, "NEEDS_REVIEW", `Lightning float too low: payout needs up to ${needed} sats, balance ${balance} sats`);
+    return false;
+  }
 
   private withinLateGrace(order: Order) {
     return this.now() < Date.parse(order.quote.expiresAt) + this.timing.lateGraceMs;

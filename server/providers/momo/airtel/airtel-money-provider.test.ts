@@ -52,4 +52,10 @@ describe("AirtelMoneyProvider", () => {
     await new AirtelMoneyProvider(config).getTransferStatus("MOTC-SELL22-D");
     expect(requests.at(-1)!.url).toBe(`${BASE}/standard/v1/disbursements/MOTC-SELL22-D`);
   });
+
+  it("reads the disbursement wallet balance", async () => {
+    const requests = stubFetch((m, u) => tokenRoute(m, u) ?? [200, { data: { balance: "3400000", currency: "UGX", account_status: "ACTIVE" } }]);
+    await expect(new AirtelMoneyProvider(config).getPayoutBalanceUgx()).resolves.toBe(3_400_000);
+    expect(requests.at(-1)!.url).toBe(`${BASE}/standard/v1/users/balance`);
+  });
 });

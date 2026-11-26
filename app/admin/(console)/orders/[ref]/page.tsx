@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AdminStatus, kampalaTime } from "@/features/admin/components/admin-status";
+import { actorLabel, FINDING_LABEL } from "@/features/admin/components/ops-labels";
 import { OrderActionsForm } from "@/features/admin/components/order-actions-form";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { adminQueries, type OrderDetail } from "@/server/admin/admin-queries";
@@ -61,6 +62,30 @@ async function AdminOrder({ params }: { params: PageProps<"/admin/orders/[ref]">
         </Section>
         <PaymentLegs detail={detail} />
       </div>
+
+      {detail.findings.length > 0 && (
+        <Section title="Reconciliation">
+          <ul className="flex flex-col gap-2 text-sm">
+            {detail.findings.map((f) => (
+              <li key={f.id} className="flex flex-col gap-0.5">
+                <span>
+                  <span className="font-semibold">{FINDING_LABEL[f.kind] ?? f.kind}</span>
+                  {f.resolvedAt ? <span className="text-success-fg"> · resolved</span> : <span className="text-destructive"> · open</span>}
+                </span>
+                <span className="text-fg-4">{f.detail}</span>
+                {f.resolvedAt && (
+                  <span className="text-muted-foreground">
+                    {f.resolution} · {actorLabel(f.resolvedBy)} · {kampalaTime(f.resolvedAt)}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {detail.findings.some((f) => !f.resolvedAt) && (
+            <Link href="/admin/reconciliation" className="text-sm font-semibold text-brand-text hover:underline">Resolve on the Reconciliation page →</Link>
+          )}
+        </Section>
+      )}
 
       <Section title="Audit trail">
         <ol className="flex flex-col gap-2 text-sm">
