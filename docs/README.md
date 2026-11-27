@@ -22,4 +22,5 @@ Any change to behaviour, routes, contracts, schema, environment variables or arc
 
 | Date | Change |
 |---|---|
+| 2026-11-27 | Live BTC/UGX rate (CoinGecko × open.er-api, fails closed, `RATE_PROVIDER`) and local Lightning addresses for buy testing on Polar (`bun run lnurl:dev`, `LNURL_ALLOW_HTTP`): SRS RATE-2/RATE-4/ORD-2, backend, overview, frontend, README. |
 | 2026-11-25 | Initial documentation set: SRS, system overview, backend and frontend architecture, payment flows, database ERD, code walkthrough. Converted from the earlier architecture, flows, walkthrough and ERD pages and brought up to date with commit `7615d93` (provider webhooks and ops console). |

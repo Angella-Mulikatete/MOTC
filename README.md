@@ -25,7 +25,7 @@ bun dev                           # web app on http://localhost:3000
 bun run worker                    # in a second terminal: runs background jobs (needed when REDIS_URL is set)
 ```
 
-**Quickest possible start:** leave `DATABASE_URL` and `REDIS_URL` unset. The app then runs on in-memory storage with in-process jobs, every provider is a mock, and a simulator moves orders through their statuses. Only `bun dev` is needed.
+**Quickest possible start:** leave `DATABASE_URL` and `REDIS_URL` unset. The app then runs on in-memory storage with in-process jobs, every provider is a mock, and a simulator moves orders through their statuses. Only `bun dev` is needed. The BTC/UGX rate is live market data (needs internet); set `RATE_PROVIDER=mock` for a fixed rate offline.
 
 ### Minimum `.env.local` for the full local setup
 
@@ -58,6 +58,7 @@ Then sign in at <http://localhost:3000/admin/login>.
 | `bun run db:generate` / `db:migrate` / `db:studio` | Drizzle migrations and data browser |
 | `bun run mtn:sandbox` | Create MTN MoMo sandbox API users and keys |
 | `bun run polar:setup` | Fund Polar regtest Lightning nodes and open a channel |
+| `bun run lnurl:dev` | Local Lightning address `bob@localhost:4040` paying Polar bob, for testing buys (needs `LNURL_ALLOW_HTTP=true`) |
 | `bun run admin:create` | Create an ops console account |
 
 ## Contributing

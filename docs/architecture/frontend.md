@@ -109,7 +109,7 @@ sequenceDiagram
 1. [`useOrderForm`](../../features/trade/hooks/use-order-form.ts) sets defaults (buy, UGX, 200,000, MTN) and applies the saved default network after hydration.
 2. [`useQuotePreview`](../../features/trade/hooks/use-quote-preview.ts) shows "You receive" live, using **the same pricing code as the server** (`core/trade/pricing`). The official price is still the quote the server creates.
 3. [`useStartOrder`](../../features/trade/hooks/use-start-order.ts) keeps one idempotency key per attempt in a `useRef`, so a retry of the same attempt can't create a second order. It creates a quote, then the order, saves the ref on the device and navigates to the order page. The button reads "Locking your rate…" while pending; errors show in an alert box.
-4. Validation ([`order-form.schema.ts`](../../features/trade/order-form.schema.ts)): positive whole amount, Ugandan mobile number, and a Lightning address required only for buys. The server re-validates with the shared contract.
+4. Validation ([`order-form.schema.ts`](../../features/trade/order-form.schema.ts)): positive whole amount, Ugandan mobile number, and a Lightning address required only for buys (`name@wallet.com`, or `name@localhost:port` for regtest testing, which the server refuses unless `LNURL_ALLOW_HTTP=true`). The server re-validates with the shared contract.
 
 ### Live order updates
 

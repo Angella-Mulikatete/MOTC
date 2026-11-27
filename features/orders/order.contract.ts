@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ORDER_STAGES, ORDER_STATUSES } from "@/core/orders";
 import { AMOUNT_UNITS, NETWORKS, SIDES } from "@/core/trade/types";
-import { isLightningAddress, isUgandanMsisdn } from "@/core/trade/validation";
+import { isLightningAddress, isLocalLightningAddress, isUgandanMsisdn } from "@/core/trade/validation";
 
 // Request/response contracts shared by route handlers and the client.
 
@@ -21,7 +21,8 @@ export const createOrderRequest = z.object({
   lightningAddress: z
     .string()
     .trim()
-    .refine(isLightningAddress, { error: "Invalid Lightning address" })
+    // Local addresses only pass here; POST /api/orders refuses them unless LNURL_ALLOW_HTTP is on.
+    .refine((v) => isLightningAddress(v) || isLocalLightningAddress(v), { error: "Invalid Lightning address" })
     .optional(),
 });
 export type CreateOrderRequest = z.infer<typeof createOrderRequest>;

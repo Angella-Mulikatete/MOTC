@@ -76,9 +76,9 @@ Other factories: [`server/db/repositories/index.ts`](../../server/db/repositorie
 
 | Method and path | Handler | Purpose |
 |---|---|---|
-| `GET /api/rates` | [`app/api/rates/route.ts`](../../app/api/rates/route.ts) | Current UGX/BTC rate and fees. Always request-time. |
-| `POST /api/quotes` | [`app/api/quotes/route.ts`](../../app/api/quotes/route.ts) | Create a quote. 503 if ops paused that side. |
-| `POST /api/orders` | [`app/api/orders/route.ts`](../../app/api/orders/route.ts) | Create an order (optional `Idempotency-Key` header). 201 new, 200 repeat. Starts the payment flow. |
+| `GET /api/rates` | [`app/api/rates/route.ts`](../../app/api/rates/route.ts) | Current UGX/BTC rate and fees. Always request-time. 503 when no recent rate is available. |
+| `POST /api/quotes` | [`app/api/quotes/route.ts`](../../app/api/quotes/route.ts) | Create a quote. 503 if ops paused that side or no recent rate is available. |
+| `POST /api/orders` | [`app/api/orders/route.ts`](../../app/api/orders/route.ts) | Create an order (optional `Idempotency-Key` header). 201 new, 200 repeat. Starts the payment flow. 400 for a `name@localhost` Lightning address unless `LNURL_ALLOW_HTTP=true`. |
 | `GET /api/orders?refs=…` | same | Batch lookup of up to 50 refs for the device's saved orders. |
 | `GET /api/orders/[ref]` | [`app/api/orders/[ref]/route.ts`](../../app/api/orders/[ref]/route.ts) | One order (public, phone masked). |
 | `GET /api/orders/[ref]/stream` | [`app/api/orders/[ref]/stream/route.ts`](../../app/api/orders/[ref]/stream/route.ts) | Server-Sent Events: current order, then every change until a final status. 15 s heartbeat. |
@@ -132,7 +132,7 @@ Interface [`LightningProvider`](../../server/providers/lightning/lightning-provi
 | `blink` | `BlinkLightningProvider` (GraphQL) | staging (signet) or mainnet |
 | `lnd` | `LndLightningProvider` (REST) | e.g. Polar regtest nodes |
 
-Every implementation is wrapped in **`GuardedLightningProvider`**, which refuses payouts above `MAX_PAYOUT_SATS` and enforces the fee cap. Mainnet requires `LIGHTNING_LIVE=true`, and the config refuses a mainnet Blink URL with a non-mainnet network label. Lightning addresses are resolved to invoices by [`LightningAddressResolver`](../../server/providers/lightning/lightning-address.ts) (LNURL-pay), which checks the invoice's network prefix and amount.
+Every implementation is wrapped in **`GuardedLightningProvider`**, which refuses payouts above `MAX_PAYOUT_SATS` and enforces the fee cap. Mainnet requires `LIGHTNING_LIVE=true`, and the config refuses a mainnet Blink URL with a non-mainnet network label. Lightning addresses are resolved to invoices by [`LightningAddressResolver`](../../server/providers/lightning/lightning-address.ts) (LNURL-pay), which checks the invoice's network prefix and amount. With `LNURL_ALLOW_HTTP=true` (refused on mainnet) it also accepts `name@localhost:port` over plain HTTP, which `bun run lnurl:dev` serves for buy testing on Polar.
 
 ### Mobile money
 
@@ -148,7 +148,12 @@ Interface [`MobileMoneyProvider`](../../server/providers/momo/mobile-money-provi
 
 ### Rates
 
-[`server/rates/index.ts`](../../server/rates/index.ts) exposes one `RateProvider`. Today it is `MockRateProvider` with a fixed 330,000,000 UGX/BTC. Fees are in [`core/trade/constants.ts`](../../core/trade/constants.ts): buy 350 bps (3.5%), sell 450 bps (4.5%).
+[`server/rates/index.ts`](../../server/rates/index.ts) exposes one `RateProvider`, chosen by `RATE_PROVIDER` and shared per process:
+
+- `coingecko` (default): [`CoinGeckoFxRateProvider`](../../server/rates/coingecko-fx-rate-provider.ts) computes BTC/UGX = BTC/USD from CoinGecko × USD/UGX from open.er-api.com, rounded to whole shillings. BTC/USD is cached for 30 s and USD/UGX for 1 h, with one request per feed at a time. If a refresh fails it reuses the last value for up to 5 min (BTC/USD) or 48 h (USD/UGX); after that it throws `RatesUnavailableError` (an `HttpError` 503), so `GET /api/rates` and `POST /api/quotes` fail closed.
+- `mock`: `MockRateProvider`, a fixed 330,000,000 UGX/BTC.
+
+A quote locks the rate it was created with, so a later rate change never affects an existing order. Fees are in [`core/trade/constants.ts`](../../core/trade/constants.ts): buy 350 bps (3.5%), sell 450 bps (4.5%).
 
 ## Provider callbacks
 
@@ -199,7 +204,8 @@ All settings are environment variables; [`.env.example`](../../.env.example) doc
 | Storage | `DATABASE_URL`, `MSISDN_ENCRYPTION_KEY`, `REDIS_URL` |
 | Ops console | `ADMIN_SECRET` |
 | Simulation | `MOTC_SIMULATE_PAYMENTS` (defaults to on outside production when all providers are mocks) |
-| Lightning | `LIGHTNING_PROVIDER`, `LIGHTNING_NETWORK`, `LIGHTNING_LIVE`, `MAX_PAYOUT_SATS`, `LIGHTNING_FEE_CAP_BPS`, `LIGHTNING_MIN_FEE_CAP_SATS`, `BLINK_*`, `LND_*` |
+| Lightning | `LIGHTNING_PROVIDER`, `LIGHTNING_NETWORK`, `LIGHTNING_LIVE`, `MAX_PAYOUT_SATS`, `LIGHTNING_FEE_CAP_BPS`, `LIGHTNING_MIN_FEE_CAP_SATS`, `LNURL_ALLOW_HTTP`, `BLINK_*`, `LND_*` |
+| Rates | `RATE_PROVIDER` (`coingecko` default, or `mock`) |
 | Mobile money | `MOMO_PROVIDER`, `MTN_PROVIDER`, `AIRTEL_PROVIDER`, `MTN_*`, `AIRTEL_*` |
 | Callbacks | `MTN_CALLBACK_URL`, `MTN_CALLBACK_TOKEN`, `AIRTEL_CALLBACK_TOKEN`, `BLINK_WEBHOOK_SECRET` |
 | Tests | `TEST_DATABASE_URL`, `TEST_REDIS_URL`, `TEST_LND_*` (in `.env.test.local`) |
@@ -232,4 +238,5 @@ What each combination selects:
 | `bun run worker` | Background job worker |
 | `bun run mtn:sandbox` | Create MTN sandbox API users and keys (registers the `MTN_CALLBACK_URL` host) |
 | `bun run polar:setup` | Fund Polar regtest nodes and open a channel |
+| `bun run lnurl:dev` | Serve the Lightning address `bob@localhost:4040` that pays Polar bob (`TEST_LND_PAYER_*`), for testing buys. Needs `LNURL_ALLOW_HTTP=true`. |
 | `bun run admin:create` | Create an ops console account (prints a one-time password and TOTP secret) |

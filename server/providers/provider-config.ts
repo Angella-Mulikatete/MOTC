@@ -29,6 +29,8 @@ const schema = z
     RATE_LIMIT_ORDERS_PER_MIN: int(10),
     /** Let the Lightning address resolver call http://localhost servers (regtest testing only). */
     LNURL_ALLOW_HTTP: flag,
+    /** BTC/UGX source: "coingecko" (CoinGecko BTC/USD × open.er-api USD/UGX) or "mock" (fixed rate). */
+    RATE_PROVIDER: z.enum(["coingecko", "mock"]).default("coingecko"),
 
     BLINK_API_URL: z.url().default("https://api.staging.blink.sv/graphql"),
     BLINK_API_KEY: z.string().optional(),

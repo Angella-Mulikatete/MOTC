@@ -20,6 +20,7 @@ flowchart LR
     AIR["Airtel Africa Open API<br/>Collection + Disbursement"]
     LN["Lightning provider<br/>Blink or LND"]
     LA["Customer's Lightning wallet<br/>(Lightning address / invoice)"]
+    RT["Market data<br/>CoinGecko + open.er-api"]
     C -- "quotes, orders, live status" --> APP
     O -- "/admin console" --> APP
     WK -- "request to pay, transfer, status" --> MTN
@@ -27,6 +28,7 @@ flowchart LR
     APP -- "create invoice" --> LN
     WK -- "pay invoice, invoice status" --> LN
     WK -- "LNURL-pay: fetch invoice" --> LA
+    APP -- "BTC/USD, USD/UGX" --> RT
     MTN -. "callbacks" .-> APP
     AIR -. "callbacks" .-> APP
     LN -. "Blink callbacks" .-> APP
@@ -84,7 +86,7 @@ hooks/, lib/         client hooks and helpers (theme, storage, formatting, API c
 core/                pure domain logic: pricing, order state machine, refs, validation
 server/              backend services, repositories, providers, jobs, callbacks, admin
 worker/              background job worker entry point
-scripts/             one-off tools (MTN sandbox, Polar setup, admin accounts)
+scripts/             one-off tools (MTN sandbox, Polar setup, local Lightning address, admin accounts)
 docs/                this documentation
 ```
 
@@ -101,6 +103,7 @@ docs/                this documentation
 | Jobs and messaging | Redis 7, BullMQ, ioredis |
 | Lightning | Blink (GraphQL API) or LND (REST), LNURL-pay for Lightning addresses, `light-bolt11-decoder` |
 | Mobile money | MTN MoMo Open API, Airtel Africa Open API |
+| Rates | CoinGecko (BTC/USD) × open.er-api.com (USD/UGX) |
 | Testing | Vitest (unit and integration), Polar regtest for LND |
 | Local services | Docker Compose |
 
