@@ -20,6 +20,8 @@ export interface MomoRequest {
 /** Adapter boundary for MTN MoMo / Airtel Money. Callbacks are hints; status queries are the truth. */
 export interface MobileMoneyProvider {
   readonly network: Network;
+  /** A sandbox account has no real float: the treasury check and the payout float check skip it. Never true in production. */
+  readonly sandbox?: boolean;
   /** Sends the USSD/push prompt asking the user to approve a payment to the desk. */
   requestToPay(input: MomoRequest): Promise<{ providerRef: string }>;
   getCollectionStatus(providerRef: string): Promise<MomoStatusResult>;

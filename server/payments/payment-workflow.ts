@@ -225,7 +225,9 @@ export class PaymentWorkflow {
     const amountUgx = order.quote.youReceive.value;
     const existing = await this.deps.records.findMomoFor(ref, "payout");
     if (!existing || existing.status === "FAILED") {
-      const balance = await this.deps.momo(order.network).getPayoutBalanceUgx();
+      const momo = this.deps.momo(order.network);
+      // Sandbox accounts can't be funded, so their balance says nothing about the payout.
+      const balance = momo.sandbox ? Infinity : await momo.getPayoutBalanceUgx();
       if (balance < amountUgx) {
         await this.deps.orders.advance(ref, "NEEDS_REVIEW", `Mobile money float too low: payout ${amountUgx} UGX, balance ${balance} UGX`);
         return;

@@ -83,6 +83,7 @@ Other factories: [`server/db/repositories/index.ts`](../../server/db/repositorie
 | `GET /api/orders/[ref]` | [`app/api/orders/[ref]/route.ts`](../../app/api/orders/[ref]/route.ts) | One order (public, phone masked). |
 | `GET /api/orders/[ref]/stream` | [`app/api/orders/[ref]/stream/route.ts`](../../app/api/orders/[ref]/stream/route.ts) | Server-Sent Events: current order, then every change until a final status. 15 s heartbeat. |
 | `POST /api/support` | [`app/api/support/route.ts`](../../app/api/support/route.ts) | Submit a support message. |
+| `GET /api/health` | [`app/api/health/route.ts`](../../app/api/health/route.ts) | Host health check: 200 when Postgres and Redis answer within 3 s (or aren't configured), else 503. Body says only `ok`/`down` per check; details go to the log. |
 | `PUT`/`POST /api/callbacks/mtn` | [`app/api/callbacks/mtn/route.ts`](../../app/api/callbacks/mtn/route.ts) | MTN MoMo callback. |
 | `POST /api/callbacks/airtel` | [`app/api/callbacks/airtel/route.ts`](../../app/api/callbacks/airtel/route.ts) | Airtel Money callback. |
 | `POST /api/callbacks/blink` | [`app/api/callbacks/blink/route.ts`](../../app/api/callbacks/blink/route.ts) | Blink (Svix-signed) Lightning callback. |
@@ -146,6 +147,8 @@ Interface [`MobileMoneyProvider`](../../server/providers/momo/mobile-money-provi
 
 `MOMO_PROVIDER` (`mock` | `live`) sets the default; `MTN_PROVIDER` and `AIRTEL_PROVIDER` override it per network, and only a network set to `live` needs its credentials.
 
+**Sandbox accounts:** a provider may set `sandbox: true`; `MtnMomoProvider` does when `MTN_TARGET_ENVIRONMENT=sandbox`. The MTN sandbox disbursement account can't be funded (it reports 0 or a negative balance), so for a sandbox account the treasury check doesn't read or judge its float, and `pay-momo` skips its float check. `mtnuganda` (production) is never a sandbox.
+
 ### Rates
 
 [`server/rates/index.ts`](../../server/rates/index.ts) exposes one `RateProvider`, chosen by `RATE_PROVIDER` and shared per process:
@@ -192,6 +195,7 @@ The SSE route subscribes **before** reading the current order, so no change can 
 - **Phone numbers:** AES-256-GCM encrypted at rest plus an HMAC for lookups ([`server/lib/msisdn-cipher.ts`](../../server/lib/msisdn-cipher.ts)), keyed by `MSISDN_ENCRYPTION_KEY`. Masked in every API response and every live event.
 - **Ops console:** scrypt password hashes, TOTP second factor (secret encrypted with `ADMIN_SECRET`), signed session cookie `motc_admin` valid 8 h, account lockout. Pages call `requireAdmin()`; server actions call `authorizeAction()` and re-check the session and role on every call ([`server/admin/current-admin.ts`](../../server/admin/current-admin.ts)). Sign-in is disabled without `ADMIN_SECRET`.
 - **Money safety:** payout cap, fee cap, mainnet opt-in (`LIGHTNING_LIVE`), trading circuit breaker in `app_settings`.
+- **Site password (test deployments):** [`proxy.ts`](../../proxy.ts) requires HTTP Basic auth on every page and API when `SITE_PASSWORD` is set (any username; constant-time comparison). `/api/callbacks/*` and `/api/health` stay open. Unset = no password.
 - **Callbacks:** authenticated, stored before use, never trusted for status.
 - **Configuration** is validated with zod at first use ([`server/env.ts`](../../server/env.ts), [`server/providers/provider-config.ts`](../../server/providers/provider-config.ts)), so a missing credential fails loudly with a list of every problem.
 
@@ -203,6 +207,7 @@ All settings are environment variables; [`.env.example`](../../.env.example) doc
 |---|---|
 | Storage | `DATABASE_URL`, `MSISDN_ENCRYPTION_KEY`, `REDIS_URL` |
 | Ops console | `ADMIN_SECRET` |
+| Access | `SITE_PASSWORD` (optional: password on the whole site, for test deployments) |
 | Simulation | `MOTC_SIMULATE_PAYMENTS` (defaults to on outside production when all providers are mocks) |
 | Lightning | `LIGHTNING_PROVIDER`, `LIGHTNING_NETWORK`, `LIGHTNING_LIVE`, `MAX_PAYOUT_SATS`, `LIGHTNING_FEE_CAP_BPS`, `LIGHTNING_MIN_FEE_CAP_SATS`, `LNURL_ALLOW_HTTP`, `BLINK_*`, `LND_*` |
 | Rates | `RATE_PROVIDER` (`coingecko` default, or `mock`) |

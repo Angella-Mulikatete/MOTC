@@ -6,6 +6,7 @@ import { TREASURY_ACTOR, TreasuryService } from "./treasury-service";
 
 let lightningSats: number | Error;
 let momoUgx: Record<Network, number | Error>;
+let sandbox: Network[];
 let settings: InMemorySettingsRepository;
 let alerts: RecordingAlerts;
 let treasury: TreasuryService;
@@ -15,11 +16,12 @@ const value = (v: number | Error) => (v instanceof Error ? Promise.reject(v) : P
 beforeEach(() => {
   lightningSats = 500_000;
   momoUgx = { mtn: 5_000_000, airtel: 5_000_000 };
+  sandbox = [];
   settings = new InMemorySettingsRepository();
   alerts = new RecordingAlerts();
   treasury = new TreasuryService({
     lightning: { getBalanceSats: () => value(lightningSats) },
-    momo: (n) => ({ getPayoutBalanceUgx: () => value(momoUgx[n]) }),
+    momo: (n) => ({ getPayoutBalanceUgx: () => value(momoUgx[n]), sandbox: sandbox.includes(n) }),
     networks: ["mtn", "airtel"],
     settings,
     alerts,
@@ -83,5 +85,16 @@ describe("TreasuryService", () => {
     await treasury.check();
     expect((await settings.getTrading()).sell.paused).toBe(true);
     expect(alerts.alerts.filter((a) => a.level === "warning")).toHaveLength(2);
+  });
+
+  it("skips a sandbox account: it is not read, and a pause it caused is lifted once the real floats are fine", async () => {
+    momoUgx.mtn = -25; // what the MTN sandbox reports
+    await treasury.check();
+    expect((await settings.getTrading()).sell).toMatchObject({ paused: true, by: TREASURY_ACTOR });
+
+    sandbox = ["mtn"];
+    await treasury.check();
+    expect((await settings.getTreasury())?.readings.map((r) => r.account)).toEqual(["lightning", "airtel"]);
+    expect((await settings.getTrading()).sell.paused).toBe(false);
   });
 });

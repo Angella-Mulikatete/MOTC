@@ -47,6 +47,7 @@ class ScriptedMomo implements MobileMoneyProvider {
     return this.transfers.shift() ?? { status: "PENDING" as const };
   }
   balanceUgx = 10_000_000;
+  sandbox = false;
   async getPayoutBalanceUgx() {
     return this.balanceUgx;
   }
@@ -420,6 +421,18 @@ describe("payout float preflight", () => {
     expect(await status(order.ref)).toBe("NEEDS_REVIEW");
     expect(momo.calls).toEqual([]);
     expect((await service.peek(order.ref))?.history.at(-1)?.reason).toBe("Mobile money float too low: payout 191000 UGX, balance 1000 UGX");
+  });
+
+  it("skips the MoMo float check for a sandbox account and transfers", async () => {
+    const order = await newOrder("sell");
+    momo.sandbox = true;
+    momo.balanceUgx = -25;
+    lightning.invoiceStatuses = ["PAID"];
+    await step(); // watch → FUNDED
+    await step(); // pay-momo: no float check
+
+    expect(await status(order.ref)).toBe("PAYING_OUT");
+    expect(momo.calls).toEqual(["transfer 191000"]);
   });
 });
 

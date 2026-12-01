@@ -296,6 +296,6 @@ Decisions needed from product, compliance and operations. Each answer should upd
 7. **Support workflow (SUP-2):** where do staff read and resolve messages, and what is the response-time target?
 8. **Legal copy (SET-2):** final privacy policy, terms, fee and refund policy, risk notice.
 9. **Service levels (NFR-PERF-2, NFR-AVL-1):** uptime, response-time targets, support hours, incident process.
-10. **Deployment:** hosting, environments (staging/production), CI/CD, backups and monitoring. Nothing is defined in the repository yet.
+10. **Deployment:** a password-protected test deployment on Railway is defined (Dockerfile, `railway/`). Still open: production hosting and region (including any data-residency requirement), CI/CD, backups and monitoring.
 11. **Languages:** is English enough for launch, or are Luganda/Swahili required?
 12. **Customer accounts:** are accounts needed later (cross-device history, saved addresses), and what would that change?

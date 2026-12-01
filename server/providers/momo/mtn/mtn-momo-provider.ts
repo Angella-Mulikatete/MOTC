@@ -33,9 +33,12 @@ const statusMap: Record<string, MomoStatus> = { PENDING: "PENDING", SUCCESSFUL: 
  */
 export class MtnMomoProvider implements MobileMoneyProvider {
   readonly network = "mtn" as const;
+  /** The sandbox disbursement account can't be funded (it reads 0 or below), so its balance is meaningless. */
+  readonly sandbox: boolean;
   private readonly tokens: Record<Product, TokenCache>;
 
   constructor(private readonly config: MtnConfig) {
+    this.sandbox = config.targetEnvironment === "sandbox";
     this.tokens = {
       collection: new TokenCache(() => this.fetchToken("collection")),
       disbursement: new TokenCache(() => this.fetchToken("disbursement")),
