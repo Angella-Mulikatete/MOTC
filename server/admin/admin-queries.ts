@@ -1,4 +1,6 @@
+import { DEFAULT_LIMITS } from "@/core/limits";
 import { isTerminal, ORDER_STATUSES } from "@/core/orders";
+import type { Side } from "@/core/trade/types";
 import { getRepositories } from "@/server/db/repositories";
 import { maskMsisdn } from "@/server/orders/to-public-order";
 import type { AdminUser } from "./admin-user-repository";
@@ -40,6 +42,18 @@ export const adminQueries = {
 
   /** Float balances as of the worker's last treasury check (undefined until it has run). */
   treasury: () => getRepositories().settings.getTreasury(),
+
+  /** Global limits per side (defaults until edited) and per-number overrides. */
+  async limits() {
+    const { limits } = getRepositories();
+    const [buy, sell, overrides] = await Promise.all([limits.getGlobal("buy"), limits.getGlobal("sell"), limits.listOverrides()]);
+    const view = (side: Side, stored: typeof buy) => {
+      if (!stored) return { limits: DEFAULT_LIMITS[side] };
+      const { reason, updatedBy, updatedAt, ...values } = stored;
+      return { limits: values, audit: { reason, updatedBy, updatedAt } };
+    };
+    return { global: { buy: view("buy", buy), sell: view("sell", sell) }, overrides };
+  },
 
   /** Open reconciliation findings, and the most recently resolved ones. */
   async findings() {

@@ -126,6 +126,50 @@ export function repositoryContract(name: string, setup: () => Promise<RepoPair>)
       ]);
     });
 
+    it("sums a number's counted orders per side for limits, by creation time", async () => {
+      const at = (o: Order, createdAt: string, msisdn = o.msisdn): Order => ({ ...o, createdAt, msisdn });
+      const insert = async (side: "buy" | "sell", createdAt: string, status?: Order["status"], msisdn?: string) => {
+        const quote = makeQuote(side);
+        await repos.quotes.save(quote);
+        const order = at(makeOrder(quote), createdAt, msisdn);
+        await repos.orders.insert(status ? { ...order, status } : order);
+      };
+      await insert("buy", iso(-3_600_000)); // today
+      await insert("buy", iso(-5 * 86_400_000)); // this month
+      await insert("buy", iso(-40 * 86_400_000)); // too old
+      await insert("buy", iso(-60_000), "EXPIRED"); // never moved money
+      await insert("sell", iso(-60_000)); // other side
+      await insert("buy", iso(-60_000), undefined, "256700000001"); // other number
+
+      const since = { day: new Date(iso(-86_400_000)), month: new Date(iso(-30 * 86_400_000)) };
+      expect(await repos.orders.usage("256772123456", "buy", since)).toEqual({ dayUgx: 200_000, monthUgx: 400_000 });
+      expect(await repos.orders.usage("256799999999", "buy", since)).toEqual({ dayUgx: 0, monthUgx: 0 });
+    });
+
+    it("sums payouts started since a time, and counts system payout failures", async () => {
+      const pay = async (side: "buy" | "sell", payingAt: number, failAt?: number, actor?: string) => {
+        let order = await saved(side);
+        for (const [to, t] of [["FUNDED", payingAt - 1], ["PAYING_OUT", payingAt]] as const) {
+          order = transition(order, to, new Date(iso(t)));
+          order = await repos.orders.update(order, order.history.at(-1)!);
+        }
+        if (failAt !== undefined) {
+          order = transition(order, "NEEDS_REVIEW", new Date(iso(failAt)), "payout failed", actor);
+          await repos.orders.update(order, order.history.at(-1)!);
+        }
+      };
+      await pay("sell", 10_000, 20_000);
+      await pay("sell", 50_000);
+      await pay("sell", -3_600_000); // before the window
+      await pay("sell", 10_000, 30_000, "system:reconcile"); // not a payout failure by the system
+      await pay("buy", 10_000, 20_000);
+
+      expect(await repos.orders.payoutValueSince("sell", new Date(iso(0)))).toBe(600_000);
+      expect(await repos.orders.countPayoutFailures("sell", new Date(iso(0)))).toBe(1);
+      expect(await repos.orders.countPayoutFailures("sell", new Date(iso(25_000)))).toBe(0);
+      expect(await repos.orders.countPayoutFailures("buy", new Date(iso(0)))).toBe(1);
+    });
+
     it("records who made a change", async () => {
       const order = await saved();
       const next = transition(order, "NEEDS_REVIEW", new Date(iso(1000)), "manual check", "admin:ops@motc.ug");

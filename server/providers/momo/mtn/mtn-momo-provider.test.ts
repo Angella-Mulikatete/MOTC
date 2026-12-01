@@ -18,6 +18,11 @@ const tokenRoute = (method: string, url: string): [number, unknown] | undefined 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("MtnMomoProvider", () => {
+  it("flags only the sandbox target environment as a sandbox account", () => {
+    expect(new MtnMomoProvider(config).sandbox).toBe(true);
+    expect(new MtnMomoProvider({ ...config, targetEnvironment: "mtnuganda" }).sandbox).toBe(false);
+  });
+
   it("sends requesttopay with a deterministic reference id and Collection credentials", async () => {
     const requests = stubFetch((m, u) => tokenRoute(m, u) ?? [202, undefined]);
     const { providerRef } = await new MtnMomoProvider(config).requestToPay({ msisdn: "256772123456", amountUgx: 207000, reference: "MOTC-ABC234" });

@@ -77,7 +77,7 @@ sequenceDiagram
 |---|---|---|
 | (order creation) | The desk creates a Lightning invoice for the quoted sats inside the request, expiring with the quote. | The user pays it from any wallet. |
 | `watch-invoice` | Polls the invoice status. | **PENDING:** poll again, within the grace period. **PAID:** order → `FUNDED`, or `NEEDS_REVIEW` if the order had already expired. |
-| `pay-momo` | Order → `PAYING_OUT`. Sends the disbursement (MTN `transfer`) to the user's phone. If a payout row already exists, it is not sent again. | Always schedules `confirm-transfer`. |
+| `pay-momo` | Order → `PAYING_OUT`. Sends the disbursement (MTN `transfer`) to the user's phone. If a payout row already exists, it is not sent again. Before a first send (or a retry after a failure) it checks the payout account balance covers the amount, except on a sandbox account (MTN `sandbox`), whose balance is meaningless. | **Balance too low:** `NEEDS_REVIEW`. Otherwise schedules `confirm-transfer`. |
 | `confirm-transfer` | Polls the transfer status. | **SUCCESSFUL:** order → `COMPLETED`. **FAILED:** `NEEDS_REVIEW` (the desk holds the sats; ops refunds or retries). **PENDING:** poll again, up to 120 times, then `NEEDS_REVIEW`. |
 
 ## Order statuses

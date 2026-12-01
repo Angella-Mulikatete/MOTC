@@ -1,5 +1,6 @@
 import { NETWORKS } from "@/core/trade/types";
 import { STUCK_AFTER_MS } from "@/server/admin/admin-queries";
+import { PayoutFailureBreaker } from "@/server/breaker/payout-failure-breaker";
 import { getRepositories } from "@/server/db/repositories";
 import { singleton } from "@/server/lib/singleton";
 import { orderService } from "@/server/orders";
@@ -41,4 +42,10 @@ export const reconciler = singleton("reconciler", () => {
   });
 });
 
-export const handleOpsJob = createOpsJobHandler({ treasury: treasuryService, reconciler });
+export const payoutBreaker = singleton("payout-breaker", () => {
+  const c = providerConfig();
+  const { orders, settings } = getRepositories();
+  return new PayoutFailureBreaker({ orders, settings, alerts: opsAlerts, threshold: c.BREAKER_PAYOUT_FAILURES, windowMs: c.BREAKER_WINDOW_MINUTES * 60_000 });
+});
+
+export const handleOpsJob = createOpsJobHandler({ treasury: treasuryService, reconciler, breaker: payoutBreaker });

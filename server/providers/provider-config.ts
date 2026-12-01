@@ -21,8 +21,16 @@ const schema = z
     TREASURY_MIN_MOMO_UGX: int(1_000_000),
     /** Reconciliation circuit breaker: this many open findings on a side pause it. */
     RECONCILE_PAUSE_AFTER: int(3),
+    /** Failure circuit breaker: this many payouts sent to review within the window pause the side. */
+    BREAKER_PAYOUT_FAILURES: int(3),
+    BREAKER_WINDOW_MINUTES: int(30),
+    /** Per-IP requests per minute (token bucket; bursts up to the same number). */
+    RATE_LIMIT_QUOTES_PER_MIN: int(30),
+    RATE_LIMIT_ORDERS_PER_MIN: int(10),
     /** Let the Lightning address resolver call http://localhost servers (regtest testing only). */
     LNURL_ALLOW_HTTP: flag,
+    /** BTC/UGX source: "coingecko" (CoinGecko BTC/USD × open.er-api USD/UGX) or "mock" (fixed rate). */
+    RATE_PROVIDER: z.enum(["coingecko", "mock"]).default("coingecko"),
 
     BLINK_API_URL: z.url().default("https://api.staging.blink.sv/graphql"),
     BLINK_API_KEY: z.string().optional(),

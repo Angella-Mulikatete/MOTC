@@ -10,6 +10,7 @@ import { createRedis } from "@/server/lib/redis";
 import { singleton } from "@/server/lib/singleton";
 import { PaymentWorkflow } from "@/server/payments/payment-workflow";
 import { getLightningAddressResolver, getLightningProvider, getMobileMoneyProvider, payoutLimits } from "@/server/providers";
+import { LimitService } from "@/server/limits/limit-service";
 import { QuoteService } from "@/server/quotes/quote-service";
 import { rateProvider } from "@/server/rates";
 import { InMemoryOrderEventBus, type OrderEventBus } from "./order-events";
@@ -34,7 +35,12 @@ export const jobScheduler: JobScheduler = singleton("job-scheduler", () =>
   orderQueue ? new BullMqScheduler(orderQueue) : new InProcessScheduler((job) => handleOrderJob(job)),
 );
 
-export const quoteService = singleton("quote-service", () => new QuoteService(getRepositories().quotes, rateProvider));
+export const limitService = singleton("limit-service", () => {
+  const { limits, orders } = getRepositories();
+  return new LimitService({ limits, orders });
+});
+
+export const quoteService = singleton("quote-service", () => new QuoteService(getRepositories().quotes, rateProvider, limitService));
 
 export const orderService = singleton(
   "order-service",
@@ -45,6 +51,7 @@ export const orderService = singleton(
       events: orderEvents,
       scheduler: jobScheduler,
       lightning: getLightningProvider(),
+      limits: limitService,
     }),
 );
 
@@ -59,6 +66,7 @@ export const paymentWorkflow = singleton(
       momo: getMobileMoneyProvider,
       scheduler: jobScheduler,
       limits: payoutLimits(),
+      tradingLimits: limitService,
     }),
 );
 

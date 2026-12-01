@@ -15,7 +15,7 @@ export interface TreasuryThresholds {
 
 interface Deps {
   lightning: Pick<LightningProvider, "getBalanceSats">;
-  momo: (network: Network) => Pick<MobileMoneyProvider, "getPayoutBalanceUgx">;
+  momo: (network: Network) => Pick<MobileMoneyProvider, "getPayoutBalanceUgx" | "sandbox">;
   networks: readonly Network[];
   settings: SettingsRepository;
   alerts: OpsAlerts;
@@ -38,7 +38,8 @@ const lowReason = (r: FloatReading) => {
  * treasury-check job: reads every float, stores the snapshot for the console, and pauses
  * a side whose float is below its threshold. It lifts only pauses it made itself, once the
  * float recovers; a pause by an operator stays until an operator lifts it. A balance that
- * can't be read changes nothing (a provider outage is not a low float).
+ * can't be read changes nothing (a provider outage is not a low float). Sandbox mobile money
+ * accounts are skipped: their balance is meaningless, so they neither pause nor hold a pause.
  */
 export class TreasuryService {
   private readonly now: () => number;
@@ -51,7 +52,9 @@ export class TreasuryService {
     const { thresholds, networks } = this.deps;
     const readings = await Promise.all([
       this.read("lightning", "sats", thresholds.minLightningSats, () => this.deps.lightning.getBalanceSats()),
-      ...networks.map((n) => this.read(n, "ugx", thresholds.minMomoUgx, () => this.deps.momo(n).getPayoutBalanceUgx())),
+      ...networks
+        .filter((n) => !this.deps.momo(n).sandbox)
+        .map((n) => this.read(n, "ugx", thresholds.minMomoUgx, () => this.deps.momo(n).getPayoutBalanceUgx())),
     ]);
     const snapshot = { at: new Date(this.now()).toISOString(), readings };
     await this.deps.settings.setTreasury(snapshot);
@@ -70,7 +73,7 @@ export class TreasuryService {
         await this.deps.settings.setSide(side, { paused: true, reason, by: TREASURY_ACTOR, at: snapshot.at }, TREASURY_ACTOR);
         await this.deps.alerts.notify({ level: "critical", source: "treasury", message: `${side} paused: ${reason}` });
       } else if (low.length === 0 && current.paused && current.by === TREASURY_ACTOR && own.every((r) => !r.error)) {
-        await this.deps.settings.setSide(side, { paused: false }, TREASURY_ACTOR);
+        await this.deps.settings.setSide(side, { paused: false, by: TREASURY_ACTOR, at: snapshot.at }, TREASURY_ACTOR);
         await this.deps.alerts.notify({ level: "info", source: "treasury", message: `${side} resumed: float back above minimum` });
       }
     }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AMOUNT_UNITS, NETWORKS, SIDES } from "@/core/trade/types";
-import { isLightningAddress, isUgandanMsisdn } from "@/core/trade/validation";
+import { isLightningAddress, isLocalLightningAddress, isUgandanMsisdn } from "@/core/trade/validation";
 
 /** Single source of truth for the order box; the orders API will reuse it. */
 export const orderFormSchema = z
@@ -13,7 +13,9 @@ export const orderFormSchema = z
     lightningAddress: z.string().trim(),
   })
   .superRefine((values, ctx) => {
-    if (values.side === "buy" && !isLightningAddress(values.lightningAddress)) {
+    // name@localhost:port is for regtest testing; the server refuses it unless enabled.
+    const address = values.lightningAddress;
+    if (values.side === "buy" && !isLightningAddress(address) && !isLocalLightningAddress(address)) {
       ctx.addIssue({
         code: "custom",
         path: ["lightningAddress"],

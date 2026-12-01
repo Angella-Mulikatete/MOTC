@@ -2,6 +2,7 @@ import type { Order } from "@/core/orders";
 import type { Network } from "@/core/trade/types";
 import type { JobScheduler } from "@/server/jobs/job-scheduler";
 import type { OrderJob, PaymentJobName } from "@/server/jobs/order-jobs";
+import type { LimitService } from "@/server/limits/limit-service";
 import type { OrderService } from "@/server/orders/order-service";
 import { ProviderError } from "@/server/providers/provider-error";
 import { decodeBolt11 } from "@/server/providers/lightning/bolt11";
@@ -36,6 +37,8 @@ interface Deps {
   momo: (network: Network) => MobileMoneyProvider;
   scheduler: JobScheduler;
   limits: PayoutLimits;
+  /** Trading limits and the hourly desk payout cap, checked before a payout starts. */
+  tradingLimits?: Pick<LimitService, "payoutHold">;
   timing?: WorkflowTiming;
   now?: () => number;
 }
@@ -138,7 +141,10 @@ export class PaymentWorkflow {
 
   private async payLightning(ref: string, attempt: number) {
     let order = await this.deps.orders.peek(ref);
-    if (order?.status === "FUNDED") order = await this.deps.orders.advance(ref, "PAYING_OUT", "Paying Lightning address");
+    if (order?.status === "FUNDED") {
+      if (await this.heldByLimits(order)) return;
+      order = await this.deps.orders.advance(ref, "PAYING_OUT", "Paying Lightning address");
+    }
     if (order?.status !== "PAYING_OUT" || !order.lightningAddress) return;
 
     // Reuse the stored invoice unless the last attempt definitively failed (then it was never paid).
@@ -210,13 +216,18 @@ export class PaymentWorkflow {
 
   private async payMomo(ref: string) {
     let order = await this.deps.orders.peek(ref);
-    if (order?.status === "FUNDED") order = await this.deps.orders.advance(ref, "PAYING_OUT", "Sending mobile money");
+    if (order?.status === "FUNDED") {
+      if (await this.heldByLimits(order)) return;
+      order = await this.deps.orders.advance(ref, "PAYING_OUT", "Sending mobile money");
+    }
     if (order?.status !== "PAYING_OUT") return;
 
     const amountUgx = order.quote.youReceive.value;
     const existing = await this.deps.records.findMomoFor(ref, "payout");
     if (!existing || existing.status === "FAILED") {
-      const balance = await this.deps.momo(order.network).getPayoutBalanceUgx();
+      const momo = this.deps.momo(order.network);
+      // Sandbox accounts can't be funded, so their balance says nothing about the payout.
+      const balance = momo.sandbox ? Infinity : await momo.getPayoutBalanceUgx();
       if (balance < amountUgx) {
         await this.deps.orders.advance(ref, "NEEDS_REVIEW", `Mobile money float too low: payout ${amountUgx} UGX, balance ${balance} UGX`);
         return;
@@ -251,6 +262,13 @@ export class PaymentWorkflow {
   }
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
+
+  /** Payout preflight: limits. Ops retries (NEEDS_REVIEW → PAYING_OUT) skip this; the operator decided. */
+  private async heldByLimits(order: Order) {
+    const reason = await this.deps.tradingLimits?.payoutHold(order);
+    if (reason) await this.deps.orders.advance(order.ref, "NEEDS_REVIEW", reason);
+    return !!reason;
+  }
 
   /** Payout preflight: nothing is sent on a guess. A float that can't cover it sends the order to review. */
   private async lightningFloatCovers(order: Order) {

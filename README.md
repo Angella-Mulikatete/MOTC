@@ -25,7 +25,7 @@ bun dev                           # web app on http://localhost:3000
 bun run worker                    # in a second terminal: runs background jobs (needed when REDIS_URL is set)
 ```
 
-**Quickest possible start:** leave `DATABASE_URL` and `REDIS_URL` unset. The app then runs on in-memory storage with in-process jobs, every provider is a mock, and a simulator moves orders through their statuses. Only `bun dev` is needed.
+**Quickest possible start:** leave `DATABASE_URL` and `REDIS_URL` unset. The app then runs on in-memory storage with in-process jobs, every provider is a mock, and a simulator moves orders through their statuses. Only `bun dev` is needed. The BTC/UGX rate is live market data (needs internet); set `RATE_PROVIDER=mock` for a fixed rate offline.
 
 ### Minimum `.env.local` for the full local setup
 
@@ -37,6 +37,31 @@ bun run worker                    # in a second terminal: runs background jobs (
 | `ADMIN_SECRET` | same format; enables the ops console |
 
 Payment providers default to mocks. To use real sandboxes (MTN MoMo, Airtel UAT, Blink staging, LND on Polar regtest), see the provider sections of [`.env.example`](.env.example) and [Backend architecture: providers](docs/architecture/backend.md#providers).
+
+### Deploying to Railway (test environment)
+
+The repo builds one Docker image ([`Dockerfile`](Dockerfile)) used by two Railway services. See [System overview: deployment](docs/architecture/overview.md#deployment).
+
+1. In Railway, create a project from this GitHub repo, then add a **PostgreSQL** and a **Redis** database.
+2. Create two services from the repo and set each one's **config file path** (Settings → Config-as-code): `web` → `/railway/web.json`, `worker` → `/railway/worker.json`. Give `web` a public domain (Settings → Networking).
+3. Set the variables (shared variables are easiest). Generate **new** keys; don't reuse local ones:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+   | `REDIS_URL` | `${{Redis.REDIS_URL}}` |
+   | `MSISDN_ENCRYPTION_KEY`, `ADMIN_SECRET` | 32 random bytes, base64 (command above) |
+   | `SITE_PASSWORD` | a strong password: the whole site asks for it |
+   | `LIGHTNING_PROVIDER`, `LIGHTNING_NETWORK` | `blink`, `signet` |
+   | `BLINK_API_URL`, `BLINK_API_KEY`, `BLINK_WALLET_ID` | Blink **staging** values |
+   | `TREASURY_MIN_LIGHTNING_SATS` | low (e.g. `1000`) while the staging wallet is small |
+   | `MTN_PROVIDER` + `MTN_*` | `live` + sandbox keys (`MTN_TARGET_ENVIRONMENT=sandbox`, `MTN_CURRENCY=EUR`) |
+   | `MTN_CALLBACK_URL`, `MTN_CALLBACK_TOKEN` | `https://<web domain>/api/callbacks/mtn`, 24+ random characters |
+   | `BLINK_WEBHOOK_SECRET` | from the Blink staging dashboard webhook for `https://<web domain>/api/callbacks/blink` |
+
+4. Re-run `bun run mtn:sandbox` locally with `MTN_CALLBACK_URL` set to the web domain (MTN only calls back to the host registered on the API user), and put the new MTN keys in Railway.
+5. Deploy. `web` runs migrations first and goes live once `/api/health` answers.
+6. Create an ops account against the Railway database: use the Postgres service's **public** connection URL and the same `ADMIN_SECRET`, e.g. in PowerShell `$env:DATABASE_URL="<public url>"; $env:ADMIN_SECRET="<same as Railway>"; bun run admin:create`.
 
 ### Ops console
 
@@ -58,6 +83,7 @@ Then sign in at <http://localhost:3000/admin/login>.
 | `bun run db:generate` / `db:migrate` / `db:studio` | Drizzle migrations and data browser |
 | `bun run mtn:sandbox` | Create MTN MoMo sandbox API users and keys |
 | `bun run polar:setup` | Fund Polar regtest Lightning nodes and open a channel |
+| `bun run lnurl:dev` | Local Lightning address `bob@localhost:4040` paying Polar bob, for testing buys (needs `LNURL_ALLOW_HTTP=true`) |
 | `bun run admin:create` | Create an ops console account |
 
 ## Contributing

@@ -1,7 +1,7 @@
 /** Something ops should know about (low float, auto-pause, reconciliation mismatch). */
 export interface OpsAlert {
   level: "info" | "warning" | "critical";
-  source: "treasury" | "reconcile";
+  source: "treasury" | "reconcile" | "breaker";
   message: string;
 }
 

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isLightningAddress } from "@/core/trade/validation";
+import { isLightningAddress, isLocalLightningAddress } from "@/core/trade/validation";
 import { ProviderError, providerFetch } from "../provider-error";
 import { decodeBolt11 } from "./bolt11";
 
@@ -17,9 +17,6 @@ type LnurlError = { status: "ERROR"; reason?: string };
 
 const reject = (message: string) => new ProviderError(NAME, message, false);
 
-/** name@localhost:port, accepted only with allowInsecure (local regtest test servers). */
-const LOCAL_ADDRESS = /^[a-z0-9._-]+@(localhost|127\.0\.0\.1)(:\d+)?$/i;
-
 /**
  * Turns a Lightning address (LUD-16) into a BOLT11 invoice for an exact amount (LUD-06),
  * verifying everything before the invoice may be paid: amount bounds, the returned
@@ -34,7 +31,7 @@ export class LightningAddressResolver {
   ) {}
 
   async invoiceFor(address: string, sats: number): Promise<string> {
-    const local = this.allowInsecure && LOCAL_ADDRESS.test(address.trim());
+    const local = this.allowInsecure && isLocalLightningAddress(address);
     if (!isLightningAddress(address) && !local) throw reject(`invalid Lightning address: ${address}`);
     const [name, domain] = address.trim().toLowerCase().split("@");
     const scheme = this.allowInsecure && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(domain) ? "http" : "https";

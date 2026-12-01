@@ -20,6 +20,7 @@ flowchart LR
     AIR["Airtel Africa Open API<br/>Collection + Disbursement"]
     LN["Lightning provider<br/>Blink or LND"]
     LA["Customer's Lightning wallet<br/>(Lightning address / invoice)"]
+    RT["Market data<br/>CoinGecko + open.er-api"]
     C -- "quotes, orders, live status" --> APP
     O -- "/admin console" --> APP
     WK -- "request to pay, transfer, status" --> MTN
@@ -27,6 +28,7 @@ flowchart LR
     APP -- "create invoice" --> LN
     WK -- "pay invoice, invoice status" --> LN
     WK -- "LNURL-pay: fetch invoice" --> LA
+    APP -- "BTC/USD, USD/UGX" --> RT
     MTN -. "callbacks" .-> APP
     AIR -. "callbacks" .-> APP
     LN -. "Blink callbacks" .-> APP
@@ -84,7 +86,9 @@ hooks/, lib/         client hooks and helpers (theme, storage, formatting, API c
 core/                pure domain logic: pricing, order state machine, refs, validation
 server/              backend services, repositories, providers, jobs, callbacks, admin
 worker/              background job worker entry point
-scripts/             one-off tools (MTN sandbox, Polar setup, admin accounts)
+scripts/             one-off tools (MTN sandbox, Polar setup, local Lightning address, admin accounts)
+railway/             Railway service configs (web, worker); the image is the root Dockerfile
+proxy.ts             optional site password (SITE_PASSWORD) for test deployments
 docs/                this documentation
 ```
 
@@ -101,6 +105,7 @@ docs/                this documentation
 | Jobs and messaging | Redis 7, BullMQ, ioredis |
 | Lightning | Blink (GraphQL API) or LND (REST), LNURL-pay for Lightning addresses, `light-bolt11-decoder` |
 | Mobile money | MTN MoMo Open API, Airtel Africa Open API |
+| Rates | CoinGecko (BTC/USD) × open.er-api.com (USD/UGX) |
 | Testing | Vitest (unit and integration), Polar regtest for LND |
 | Local services | Docker Compose |
 
@@ -110,6 +115,21 @@ docs/                this documentation
 |---|---|---|---|
 | Quick dev | in memory | in-process timers | mocks + simulator |
 | Full local | Postgres + Redis (Docker) | worker process | any mix: e.g. MTN sandbox (EUR) with Airtel mocked, Lightning on Polar regtest or Blink staging |
+| Test deployment (Railway) | Railway Postgres + Redis | `worker` service | MTN sandbox, Airtel mocked, Blink staging (signet); whole site behind `SITE_PASSWORD` |
 | Production | managed Postgres + Redis | one or more workers | MTN and Airtel live (UGX), Blink or LND on mainnet with `LIGHTNING_LIVE=true` |
 
-**Deployment is not defined in the repository yet:** there is no Dockerfile, CI pipeline or hosting configuration. See the open questions in the [SRS](../srs.md#appendix-b-open-questions).
+## Deployment
+
+A test deployment runs on [Railway](https://railway.com). Production hosting, CI/CD, backups and monitoring are not decided yet (see the [SRS open questions](../srs.md#appendix-b-open-questions)).
+
+One image, built from [`Dockerfile`](../../Dockerfile) (Node 24 + Bun), serves both app services. The build needs no secrets: settings are read when a process starts.
+
+| Railway service | Config | Runs |
+|---|---|---|
+| `web` | [`railway/web.json`](../../railway/web.json) | `next start` on `$PORT`. Before each deploy: `bun run db:migrate`. Health check: `GET /api/health`. |
+| `worker` | [`railway/worker.json`](../../railway/worker.json) | `bun worker/index.ts`, restarted whenever it stops. |
+| Postgres, Redis | Railway databases | `DATABASE_URL`, `REDIS_URL` referenced by both services |
+
+Migrations run only from `web`, so a deploy that changes the schema may briefly run the old `worker` against the new schema (or the reverse). Keep migrations additive.
+
+When `SITE_PASSWORD` is set, [`proxy.ts`](../../proxy.ts) puts the whole site behind HTTP Basic auth, except provider callbacks (`/api/callbacks/*`, which have their own tokens and signatures) and `/api/health`. Step-by-step setup is in the [README](../../README.md#deploying-to-railway-test-environment).

@@ -84,7 +84,7 @@ MOTC is a standalone web application: a Next.js web app and API, a background wo
 ### 2.5 Assumptions and dependencies
 - MTN and Airtel API credentials and approval for Collection and Disbursement products in Uganda.
 - A funded Lightning node or Blink wallet with outbound liquidity for buy payouts.
-- A real BTC/UGX rate source (today a fixed mock rate is used).
+- Public market data: CoinGecko (BTC/USD) and open.er-api.com (USD/UGX). Free tiers, no keys, no SLA.
 - Customers have a Lightning wallet that supports Lightning addresses (buy) or paying BOLT11 invoices (sell).
 
 ## 3. Functional requirements
@@ -94,7 +94,8 @@ MOTC is a standalone web application: a Next.js web app and API, a background wo
 | ID | Requirement | Status |
 |---|---|---|
 | RATE-1 | The system shall show the current BTC/UGX rate on every customer page header and refresh it at least every 15 seconds. | ✅ |
-| RATE-2 | The rate shall come from a live market source. | 🟡 A fixed mock rate (330,000,000 UGX/BTC) is used until a feed is chosen. |
+| RATE-2 | The rate shall come from a live market source. | ✅ BTC/USD (CoinGecko, refreshed every 30 s) × USD/UGX (open.er-api.com, refreshed hourly). No desk spread beyond the published fees. |
+| RATE-4 | When no recent rate is available, the system shall stop showing rates and refuse new quotes (HTTP 503) rather than price on stale data. A failed refresh may reuse the last value for up to 5 minutes (BTC/USD) or 48 hours (USD/UGX). | ✅ |
 | RATE-3 | The system shall publish the buy and sell fees with the rate (`GET /api/rates`). | ✅ |
 
 ### 3.2 Quotes (QUO)
@@ -114,7 +115,7 @@ MOTC is a standalone web application: a Next.js web app and API, a background wo
 | ID | Requirement | Status |
 |---|---|---|
 | ORD-1 | The customer shall choose the mobile money network (MTN or Airtel) and enter a Ugandan mobile number (`07XXXXXXXX`, `+2567…` or `2567…`). | ✅ |
-| ORD-2 | For a buy, the customer shall enter a Lightning address; it shall be required and format-checked. | ✅ |
+| ORD-2 | For a buy, the customer shall enter a Lightning address; it shall be required and format-checked. `name@localhost:port` addresses are accepted only when `LNURL_ALLOW_HTTP=true` (regtest testing; refused on mainnet). | ✅ |
 | ORD-3 | Submitting the same order attempt more than once (double tap, network retry) shall create at most one order. | ✅ Via `Idempotency-Key`. A simultaneous identical double submit can show a "quote already used" message to the second request; only one order is created. |
 | ORD-4 | Each order shall get a short public reference (`MOTC-` + 6 characters, no easily confused characters) shown to the customer with a copy button. | ✅ |
 | ORD-5 | After placing an order, the customer shall be taken to its live status page. | ✅ |
@@ -240,7 +241,8 @@ Customer site and ops console as described in [Frontend architecture](architectu
 | Blink | Lightning invoices and payments | GraphQL; Svix-signed callbacks to `/api/callbacks/blink` |
 | LND | Lightning invoices and payments (alternative) | REST with macaroon and TLS certificate |
 | Customer Lightning wallets | Resolve Lightning address to invoice | LNURL-pay over HTTPS |
-| Rate source | BTC/UGX price | TBD |
+| CoinGecko | BTC/USD price | REST `simple/price`, no key |
+| open.er-api.com | USD/UGX exchange rate | REST, no key, updated daily |
 
 ### 5.3 Public API
 Documented in [Backend architecture: API routes](architecture/backend.md#api-routes). Request and response schemas are the zod contracts in `features/*/…contract.ts`.
@@ -287,13 +289,13 @@ Decisions needed from product, compliance and operations. Each answer should upd
 
 1. **Order limits (QUO-6):** minimum and maximum amount per order, per day and per phone number?
 2. **KYC/AML and licensing (NFR-CMP-1):** which regulations apply, what identity checks are required at which amounts, and how long records must be kept?
-3. **Rate source (RATE-2):** which exchange or aggregator, how often, and what happens if it is unavailable or moves sharply during a quote?
+3. **Rate source (RATE-2):** CoinGecko × open.er-api.com is built and fails closed. Still open: is a free public feed acceptable in production (rate limits, no SLA), should the desk use its own trading venue or a second source, and what happens if the price moves sharply during a quote?
 4. **Fees:** are 3.5% buy and 4.5% sell final? Should network or provider fees be passed on separately?
 5. **Refunds (OPS-11):** who approves refunds, how are they executed (mobile money, Lightning) and within what time?
 6. **Completion notifications (TRK-8):** in-page message only, or SMS/push?
 7. **Support workflow (SUP-2):** where do staff read and resolve messages, and what is the response-time target?
 8. **Legal copy (SET-2):** final privacy policy, terms, fee and refund policy, risk notice.
 9. **Service levels (NFR-PERF-2, NFR-AVL-1):** uptime, response-time targets, support hours, incident process.
-10. **Deployment:** hosting, environments (staging/production), CI/CD, backups and monitoring. Nothing is defined in the repository yet.
+10. **Deployment:** a password-protected test deployment on Railway is defined (Dockerfile, `railway/`). Still open: production hosting and region (including any data-residency requirement), CI/CD, backups and monitoring.
 11. **Languages:** is English enough for launch, or are Luganda/Swahili required?
 12. **Customer accounts:** are accounts needed later (cross-device history, saved addresses), and what would that change?

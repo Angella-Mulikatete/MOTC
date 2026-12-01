@@ -19,6 +19,7 @@
     "db:studio": "drizzle-kit studio",
     "mtn:sandbox": "bun scripts/mtn-sandbox-provision.ts",
     "polar:setup": "bun scripts/polar-setup.ts",
+    "lnurl:dev": "bun scripts/lnurl-dev.ts",
     "admin:create": "bun scripts/admin-create.ts"
   },
   "dependencies": {
