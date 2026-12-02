@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { getRepositories } from "@/server/db/repositories";
 import { HttpError } from "@/server/lib/http";
 import type { AdminRole, AdminUser } from "./admin-user-repository";
@@ -12,8 +13,10 @@ import { ADMIN_SESSION_COOKIE } from "./session-token";
  * call it inside a <Suspense> boundary.
  */
 export async function currentAdmin(): Promise<AdminUser | undefined> {
-  // Read the cookie first: it makes every caller request-time. Checking ADMIN_SECRET first let
-  // the build (which has no secrets) prerender "not signed in" and cache a redirect to login.
+  // Request-time only, before anything else. Without this the build (which has no secrets)
+  // prerendered "not signed in" and cached a redirect to login, and a runtime prerender (which
+  // has cookies) reached the session's expiry check and hit Date.now().
+  await connection();
   const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
   if (!adminEnabled()) return undefined;
   const userId = sessionTokens().read(token);
