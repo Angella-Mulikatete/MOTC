@@ -9,7 +9,7 @@ import { parseDigits } from "@/lib/format";
 import { adminActions, adminAuth, adminEnabled, sessionTokens } from "@/server/admin";
 import { authorizeAction } from "@/server/admin/current-admin";
 import { ADMIN_SESSION_COOKIE } from "@/server/admin/session-token";
-import { HttpError } from "@/server/lib/http";
+import { HttpError, isHttpError } from "@/server/lib/http";
 
 export interface ActionState {
   error?: string;
@@ -23,7 +23,7 @@ async function attempt(run: () => Promise<string>): Promise<ActionState> {
   try {
     return { done: await run() };
   } catch (error) {
-    if (error instanceof HttpError) return { error: error.message };
+    if (isHttpError(error)) return { error: error.message };
     if (error instanceof Error && error.name === "IllegalTransitionError") return { error: "That action no longer applies to this order. Reload to see its current status." };
     throw error;
   }
