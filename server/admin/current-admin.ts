@@ -12,8 +12,11 @@ import { ADMIN_SESSION_COOKIE } from "./session-token";
  * call it inside a <Suspense> boundary.
  */
 export async function currentAdmin(): Promise<AdminUser | undefined> {
+  // Read the cookie first: it makes every caller request-time. Checking ADMIN_SECRET first let
+  // the build (which has no secrets) prerender "not signed in" and cache a redirect to login.
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
   if (!adminEnabled()) return undefined;
-  const userId = sessionTokens().read((await cookies()).get(ADMIN_SESSION_COOKIE)?.value);
+  const userId = sessionTokens().read(token);
   if (!userId) return undefined;
   const user = await getRepositories().admins.findById(userId);
   return user?.active ? user : undefined;
