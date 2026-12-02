@@ -197,7 +197,7 @@ Progress keeps the best result per lesson and unlocks lessons in order.
 | Dark mode | Keyed on the `data-theme` attribute (`@custom-variant dark`). An inline script in `<head>` applies the saved theme before first paint, so there is no flash. "System" follows `prefers-color-scheme` live. The header toggle switches light/dark; Settings also offers system. |
 | Fonts | Self-hosted with `next/font/local`: Inter (body), Space Grotesk (headings), JetBrains Mono (numbers and refs). |
 | Icons | lucide-react |
-| Decoration | `dot-grid` utility for hero, how-it-works and quiz backgrounds |
+| Decoration | Plain section backgrounds (`bg-subtle`, `bg-how`); the hero keeps a soft orange glow (`bg-glow`). No patterned backgrounds. |
 
 ## Accessibility
 

@@ -1,14 +1,9 @@
-import type { CSSProperties } from "react";
 import { Eyebrow } from "@/components/shared/eyebrow";
 import { HowItWorks } from "@/features/how-it-works/components/how-it-works";
 
-const dotMask = {
-  "--dot-mask": "linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent)",
-} as CSSProperties;
-
 export function HowItWorksSection() {
   return (
-    <section id="how" style={dotMask} className="dot-grid scroll-mt-4 border-b border-line bg-how">
+    <section id="how" className="relative scroll-mt-4 overflow-hidden border-b border-line bg-how">
       <div className="relative z-10 mx-auto flex max-w-[1240px] flex-col gap-11 px-4 py-16 md:px-8 md:py-[104px]">
         <HowItWorks
           intro={

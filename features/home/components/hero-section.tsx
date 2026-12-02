@@ -1,14 +1,9 @@
-import type { CSSProperties } from "react";
 import { OrderBox } from "@/features/trade/components/order-box";
 import { HeroIntro } from "./hero-intro";
 
-const dotMask = {
-  "--dot-mask": "radial-gradient(ellipse 70% 80% at 75% 45%, #000 10%, transparent 75%)",
-} as CSSProperties;
-
 export function HeroSection() {
   return (
-    <section id="trade" style={dotMask} className="dot-grid scroll-mt-4 border-b border-line bg-subtle">
+    <section id="trade" className="relative scroll-mt-4 overflow-hidden border-b border-line bg-subtle">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-40 -right-30 size-160 rounded-full bg-glow blur-[90px]"
