@@ -57,7 +57,6 @@
   --color-danger-bg: var(--danger-bg);
   --color-danger-line: var(--danger-line);
   --color-how: var(--how);
-  --color-dot: var(--dot);
   --color-glow: var(--glow);
   --color-live: #3dd68c;
   --color-mtn: #ffcb05;
@@ -129,7 +128,6 @@
   --danger-bg: #1e1214;
   --danger-line: #5a2626;
   --how: #0d1015;
-  --dot: #1f2633;
   --glow: rgb(247 147 26 / 0.1);
 }
 
@@ -176,7 +174,6 @@
   --danger-bg: #fff1f1;
   --danger-line: #f2b8b8;
   --how: #f0f2f6;
-  --dot: #d5dbe4;
   --glow: rgb(247 147 26 / 0.12);
 }
 
@@ -197,20 +194,5 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
-  }
-}
-
-/* Decorative dotted grid used by hero and "How it works" sections. */
-@utility dot-grid {
-  position: relative;
-  overflow: hidden;
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image: radial-gradient(var(--dot) 1.2px, transparent 1.2px);
-    background-size: 24px 24px;
-    mask-image: var(--dot-mask, none);
   }
 }

@@ -57,7 +57,7 @@ export function QuizView() {
   return (
     <>
       <TrailHero summary={summary} />
-      <section className="dot-grid bg-how">
+      <section className="relative overflow-hidden bg-how">
         <div className="relative z-10 mx-auto flex max-w-[1240px] flex-col items-center gap-6 px-4 pt-12 pb-24 md:px-8">
           <p className="max-w-[34rem] text-center text-[17px] text-fg-4">
             Five short lessons, three questions each. Finish one to unlock the next and climb toward Satoshi Scholar.

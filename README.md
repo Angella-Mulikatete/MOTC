@@ -63,6 +63,36 @@ The repo builds one Docker image ([`Dockerfile`](Dockerfile)) used by two Railwa
 5. Deploy. `web` runs migrations first and goes live once `/api/health` answers.
 6. Create an ops account against the Railway database: use the Postgres service's **public** connection URL and the same `ADMIN_SECRET`, e.g. in PowerShell `$env:DATABASE_URL="<public url>"; $env:ADMIN_SECRET="<same as Railway>"; bun run admin:create`.
 
+### Testing Bitcoin (Lightning) on signet
+
+The Railway test environment runs Lightning on **Blink staging**, which uses Bitcoin **signet** test coins. Customer wallets must be on signet too. Most phone wallets (Phoenix, Wallet of Satoshi and others) only work on mainnet, so on the customer side, Blink staging itself is the most reliable option.
+
+**Buy (the desk sends sats).** Blink's developer docs list test destinations on staging, including `test@pay.staging.blink.sv`. Put that in the Lightning address field. It's a normal HTTPS Lightning address, so MOTC accepts it without any changes and the desk pays it like any other.
+
+**Sell (someone pays the desk's invoice).** This needs a second signet Lightning wallet:
+
+1. **A second Blink staging account (recommended).** Sign up at `dashboard.staging.blink.sv` with a different email or phone number from the desk account; Blink rejects a second sign-up with the same details. A teammate can also create one and pay the invoices.
+2. **LNbits on signet.** Runs a separate Lightning node, so it's more work for a demo.
+
+**Funding the desk wallet.** Get free test coins from a signet faucet such as [signetfaucet.com](https://signetfaucet.com), sent to an on-chain signet address from the desk's Blink staging account. Use the **default signet**: Mutinynet ([faucet.mutinynet.com](https://faucet.mutinynet.com)) is a separate signet, so coins sent from there won't arrive.
+
+**Locally,** Polar regtest needs no faucet. See `bun run polar:setup` and `bun run lnurl:dev` under [Scripts](#scripts).
+
+#### Bitcoin test tooling
+
+| Tool | What it's for |
+|---|---|
+| **Blink staging** (`dashboard.staging.blink.sv`) | Hosted signet Lightning wallets: the desk wallet and test customer wallets. MOTC supports Blink directly. |
+| **Voltage** (hosted LND), **Lightspark**, **Blockstream Greenlight**, **Breez SDK** | Other ways to run Lightning without operating your own node. MOTC supports LND, which is what Voltage runs. |
+| **LNbits** | Self-hosted wallet accounts on top of one node; handy for creating many test customers. |
+| **Lightning addresses / LNURL** | How MOTC pays customers on a buy. |
+| **Nostr Wallet Connect (NWC)**, **WebLN** | Ways for an app to request payments from a user's wallet: NWC by a pasted connection string, WebLN via a browser extension such as Alby. Not used by MOTC today. |
+| **mempool.space API**, **Esplora (Blockstream)** | Block explorer and on-chain transaction data. |
+| **signetfaucet.com**, **faucet.mutinynet.com** (Mutinynet only) | Free test coins. |
+| **Polar** | A local regtest Lightning network you fully control, used for development and integration tests. |
+
+References: [Blink signet / staging](https://dev.blink.sv/self-host/deployment/signet) · [Blink API and auth](https://github.com/blinkbitcoin/blink-skills/blob/main/blink/references/blink-api-and-auth.md) · [Blink Skills](https://dev.blink.sv/examples/blink-skills) · [Signet faucet](https://bitcoinsignetfaucet.com/) · [Mutinynet faucet](https://faucet.mutinynet.com/) · [Signet network comparison](https://www.spark.money/tools/bitcoin-signet-custom-network-comparison) · [Lightning node-as-a-service comparison](https://www.spark.money/tools/bitcoin-node-as-a-service-comparison) · [Lightning Labs resource list](https://docs.lightning.engineering/community-resources/resource-list)
+
 ### Ops console
 
 ```bash
