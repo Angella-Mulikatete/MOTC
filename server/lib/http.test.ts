@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { handle, HttpError, isHttpError } from "./http";
+import { ProviderError } from "@/server/providers/provider-error";
+import { handle, HttpError, isHttpError, PROVIDER_UNAVAILABLE, SERVER_ERROR } from "./http";
 
 describe("handle", () => {
   it("turns an HttpError into a JSON response with its status", async () => {
@@ -13,7 +14,7 @@ describe("handle", () => {
   it("recognises an HttpError from another bundled copy of the class", async () => {
     // What a second copy of the class produces: a different constructor, same global brand.
     const foreign = Object.assign(new Error("Too many requests"), { status: 429, headers: { "Retry-After": "5" }, [Symbol.for("motc.http-error")]: true });
-    expect(foreign instanceof HttpError).toBe(false);
+    expect(foreign).not.toBeInstanceOf(HttpError);
 
     const res = await handle(async () => {
       throw foreign;
@@ -22,13 +23,25 @@ describe("handle", () => {
     expect(res.headers.get("Retry-After")).toBe("5");
   });
 
+  it("turns a payment provider failure into a 503 the user can act on, logging the details", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await handle(async () => {
+      throw new ProviderError("blink", "request failed: timeout", true);
+    })();
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Retry-After")).toBe("60");
+    expect(await res.json()).toEqual({ error: PROVIDER_UNAVAILABLE });
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+
   it("hides anything else behind a 500", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await handle(async () => {
       throw new Error("database exploded");
     })();
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: "Something went wrong. Please try again." });
+    expect(await res.json()).toEqual({ error: SERVER_ERROR });
     log.mockRestore();
   });
 });

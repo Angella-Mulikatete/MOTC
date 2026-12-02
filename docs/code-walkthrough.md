@@ -309,7 +309,7 @@ Still unpaid and past expiry → `EXPIRED`. If a payment job moved the order to 
 16 });
 ```
 
-- **8:** `handle()` turns an `HttpError` into a JSON error with that status, anything else into a 500.
+- **8:** `handle()` turns an `HttpError` into a JSON error with that status, a payment provider failure into a 503 the user can act on, and anything else into a 500.
 - **9:** `parseBody` validates the JSON with a zod schema. Bad input → 400.
 - **11–13:** circuit breaker: if an operator paused this side, 503.
 

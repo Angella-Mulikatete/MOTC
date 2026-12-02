@@ -78,7 +78,7 @@ The admin layout has no site header, footer or tab bar, and every page is `noind
 
 ### API client
 
-[`lib/api-client.ts`](../../lib/api-client.ts) `apiRequest(url, schema, init)` sends JSON, throws `ApiError(status, message)` for any non-2xx response (using the API's `{ error }` body), and validates successful responses with the zod schema from the shared contract. Fetch wrappers and query keys are in [`features/orders/orders.api.ts`](../../features/orders/orders.api.ts).
+[`lib/api-client.ts`](../../lib/api-client.ts) `apiRequest(url, schema, init)` sends JSON, throws `ApiError(status, message)` for any non-2xx response (using the API's `{ error }` body, or a plain fallback from `fallbackMessage(status)` when the response isn't the API's JSON, e.g. the host's own 502 page), throws `ApiError(0, OFFLINE_MESSAGE)` when the request never reaches the server (a deliberate abort passes through unchanged), and validates successful responses with the zod schema from the shared contract. Fetch wrappers and query keys are in [`features/orders/orders.api.ts`](../../features/orders/orders.api.ts).
 
 | Query key | Hook | Refresh |
 |---|---|---|

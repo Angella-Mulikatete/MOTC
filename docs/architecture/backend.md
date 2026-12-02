@@ -40,7 +40,7 @@ flowchart TB
 
 | Layer | Folder | Rule |
 |---|---|---|
-| HTTP | `app/api/`, `app/admin/` | Thin: parse and validate input, call one service, return JSON. `handle()` in [`server/lib/http.ts`](../../server/lib/http.ts) turns an `HttpError` into a JSON error response and anything else into a 500. |
+| HTTP | `app/api/`, `app/admin/` | Thin: parse and validate input, call one service, return JSON. `handle()` in [`server/lib/http.ts`](../../server/lib/http.ts) turns an `HttpError` into a JSON error response with its status and message, a `ProviderError` (Lightning, MTN or Airtel failed or timed out) into a 503 "We couldn't reach our payment partner just now…" with `Retry-After: 60`, and anything else into a 500 "Something went wrong on our side…". Details go to the log only. Errors are recognised with `isHttpError()` (a `Symbol.for` brand) and by name, never `instanceof`: the production build bundles pages and API routes separately, each with its own copy of these classes, while services are shared through `singleton()`. |
 | Services | `server/quotes`, `server/orders`, `server/payments`, `server/admin`, `server/support`, `server/callbacks` | Business rules. Receive dependencies through the constructor (dependency injection) and import them as **types only**. |
 | Core | `core/` | Pure functions and types: pricing, the order state machine, order refs, phone-number validation. No database, network or clock access, so it is fast and fully unit-tested. |
 | Adapters | `server/db`, `server/providers`, `server/jobs`, `server/lib/redis.ts` | Talk to the outside world behind interfaces (`QuoteRepository`, `LightningProvider`, `MobileMoneyProvider`, `JobScheduler`, `OrderEventBus`). |

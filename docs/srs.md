@@ -264,6 +264,7 @@ Documented in [Backend architecture: API routes](architecture/backend.md#api-rou
 | NFR-AVL-1 | Availability | Uptime target and support hours. | ❓ |
 | NFR-SCL-1 | Scalability | The worker shall scale horizontally by running more copies; the web tier shall scale behind a load balancer with Redis pub/sub for live updates. | ✅ by design, not load-tested |
 | NFR-A11Y-1 | Accessibility | Customer pages shall be usable with a keyboard and screen reader (labelled regions, live regions, error announcements, 44 px tap targets, reduced motion). Target: WCAG 2.2 AA. | 🟡 Built in; not audited. |
+| NFR-UX-1 | Usability | A failed request shall tell the user, in plain language, what went wrong and what to do: the rule that blocked it (e.g. "The minimum trade is 5,000 UGX."), "We couldn't reach our payment partner just now. Please try again in a few minutes." when a payment provider is down, and a connection message when the device is offline. Internal details stay in the server log. | ✅ |
 | NFR-PRIV-1 | Privacy | No customer account or tracking is required; order history stays on the device and can be cleared. | ✅ |
 | NFR-MNT-1 | Maintainability | Business rules shall be isolated from I/O and covered by unit tests; providers and storage shall be swappable behind interfaces. | ✅ |
 | NFR-MNT-2 | Maintainability | Documentation shall be updated in the same change as the code (see `CLAUDE.md`). | ✅ |

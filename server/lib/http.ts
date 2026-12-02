@@ -23,7 +23,13 @@ export class HttpError extends Error {
 export const isHttpError = (error: unknown): error is HttpError =>
   typeof error === "object" && error !== null && (error as Record<symbol, unknown>)[HTTP_ERROR] === true;
 
-export const jsonError =(status: number, error: string, headers?: Record<string, string>) => Response.json({ error }, { status, headers });
+/** A payment provider (Lightning, MTN, Airtel) failed or timed out. Matched by name for the same reason as isHttpError. */
+const isProviderError = (error: unknown) => error instanceof Error && error.name === "ProviderError";
+
+export const PROVIDER_UNAVAILABLE = "We couldn't reach our payment partner just now. Please try again in a few minutes.";
+export const SERVER_ERROR = "Something went wrong on our side. Please try again.";
+
+export const jsonError = (status: number, error: string, headers?: Record<string, string>) => Response.json({ error }, { status, headers });
 
 /** Parses and validates a JSON body, throwing a 400 HttpError on bad input. */
 export async function parseBody<T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> {
@@ -33,7 +39,10 @@ export async function parseBody<T extends z.ZodType>(request: Request, schema: T
   return result.data;
 }
 
-/** Wraps a handler so HttpErrors become JSON responses and anything else a 500. */
+/**
+ * Wraps a handler: HttpErrors become JSON responses with their own status and message, a payment
+ * provider failure a 503 the user can act on, and anything else a 500. Details stay in the log.
+ */
 export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A) => {
     try {
@@ -41,7 +50,8 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     } catch (error) {
       if (isHttpError(error)) return jsonError(error.status, error.message, error.headers);
       console.error(error);
-      return jsonError(500, "Something went wrong. Please try again.");
+      if (isProviderError(error)) return jsonError(503, PROVIDER_UNAVAILABLE, { "Retry-After": "60" });
+      return jsonError(500, SERVER_ERROR);
     }
   };
 }
