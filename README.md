@@ -40,10 +40,10 @@ Payment providers default to mocks. To use real sandboxes (MTN MoMo, Airtel UAT,
 
 ### Deploying to Railway (test environment)
 
-The repo builds one Docker image ([`Dockerfile`](Dockerfile)) used by two Railway services. See [System overview: deployment](docs/architecture/overview.md#deployment).
+The repo builds one Docker image ([`Dockerfile`](Dockerfile)) used by two Railway services. The full guide, including the current configuration, how to deploy a change and every problem met so far, is [Deploying MOTC on Railway](docs/deployment-railway.md). In short:
 
-1. In Railway, create a project from this GitHub repo, then add a **PostgreSQL** and a **Redis** database.
-2. Create two services from the repo and set each one's **config file path** (Settings → Config-as-code): `web` → `/railway/web.json`, `worker` → `/railway/worker.json`. Give `web` a public domain (Settings → Networking).
+1. In Railway, create a project from this GitHub repo, then add a **PostgreSQL** and a **Redis** database **in the same project**.
+2. Create two services from the repo (`MOTC-web`, `MOTC-worker`) and set their deploy settings by hand: the `railway/*.json` config files were not picked up. `MOTC-web`: start command `node_modules/.bin/next start -H 0.0.0.0`, pre-deploy step `bun run db:migrate`, health check `/api/health`, public domain on port 8080. `MOTC-worker`: start command `bun worker/index.ts`, no domain. Give the worker the web service's variables as references (`${{MOTC-web.NAME}}`).
 3. Set the variables (shared variables are easiest). Generate **new** keys; don't reuse local ones:
 
    | Variable | Value |

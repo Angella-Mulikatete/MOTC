@@ -115,7 +115,7 @@ docs/                this documentation
 |---|---|---|---|
 | Quick dev | in memory | in-process timers | mocks + simulator |
 | Full local | Postgres + Redis (Docker) | worker process | any mix: e.g. MTN sandbox (EUR) with Airtel mocked, Lightning on Polar regtest or Blink staging |
-| Test deployment (Railway) | Railway Postgres + Redis | `worker` service | MTN sandbox, Airtel mocked, Blink staging (signet); whole site behind `SITE_PASSWORD` |
+| Test deployment (Railway) | Railway Postgres + Redis | `MOTC-worker` service | MTN sandbox, Airtel mocked, Blink **mainnet** with a small balance and caps (Blink staging/signet planned); whole site behind `SITE_PASSWORD`. See [Deploying on Railway](../deployment-railway.md). |
 | Production | managed Postgres + Redis | one or more workers | MTN and Airtel live (UGX), Blink or LND on mainnet with `LIGHTNING_LIVE=true` |
 
 ## Deployment
@@ -126,9 +126,11 @@ One image, built from [`Dockerfile`](../../Dockerfile) (Node 24 + Bun), serves b
 
 | Railway service | Config | Runs |
 |---|---|---|
-| `web` | [`railway/web.json`](../../railway/web.json) | `next start` on `$PORT`. Before each deploy: `bun run db:migrate`. Health check: `GET /api/health`. |
-| `worker` | [`railway/worker.json`](../../railway/worker.json) | `bun worker/index.ts`, restarted whenever it stops. |
+| `MOTC-web` | start command, pre-deploy step and health check set by hand in the service settings (mirrors [`railway/web.json`](../../railway/web.json), which Railway did not pick up) | `next start` on `$PORT` (8080). Before each deploy: `bun run db:migrate`. Health check: `GET /api/health`. |
+| `MOTC-worker` | start command set by hand (mirrors [`railway/worker.json`](../../railway/worker.json)) | `bun worker/index.ts`, restarted on failure. |
 | Postgres, Redis | Railway databases | `DATABASE_URL`, `REDIS_URL` referenced by both services |
+
+Auto-deploy is off: each change is deployed with **Deploy Latest Commit** per service. Full guide, troubleshooting and open items: [Deploying MOTC on Railway](../deployment-railway.md).
 
 Migrations run only from `web`, so a deploy that changes the schema may briefly run the old `worker` against the new schema (or the reverse). Keep migrations additive.
 
