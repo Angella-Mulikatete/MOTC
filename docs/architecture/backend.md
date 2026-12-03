@@ -130,7 +130,7 @@ Interface [`LightningProvider`](../../server/providers/lightning/lightning-provi
 | `LIGHTNING_PROVIDER` | Implementation | Use |
 |---|---|---|
 | `mock` (default) | `MockLightningProvider` | dev and tests |
-| `blink` | `BlinkLightningProvider` (GraphQL) | staging (signet) or mainnet |
+| `blink` | `BlinkLightningProvider` (GraphQL) | staging (signet) or mainnet. Tags each sell invoice with the order ref as `externalId`, lower-cased (`motc-7kq2x9`) because Blink accepts only `^[a-z0-9_-]{1,100}$`. |
 | `lnd` | `LndLightningProvider` (REST) | e.g. Polar regtest nodes |
 
 Every implementation is wrapped in **`GuardedLightningProvider`**, which refuses payouts above `MAX_PAYOUT_SATS` and enforces the fee cap. Mainnet requires `LIGHTNING_LIVE=true`, and the config refuses a mainnet Blink URL with a non-mainnet network label. Lightning addresses are resolved to invoices by [`LightningAddressResolver`](../../server/providers/lightning/lightning-address.ts) (LNURL-pay), which checks the invoice's network prefix and amount. With `LNURL_ALLOW_HTTP=true` (refused on mainnet) it also accepts `name@localhost:port` over plain HTTP, which `bun run lnurl:dev` serves for buy testing on Polar.

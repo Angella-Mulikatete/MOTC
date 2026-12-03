@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BlinkClient } from "./blink-client";
-import { BlinkLightningProvider } from "./blink-lightning-provider";
+import { generateOrderRef, orderRefFrom } from "@/core/orders/ref";
+import { BlinkLightningProvider, toBlinkExternalId } from "./blink-lightning-provider";
 
 /** Fake client answering by operation name. */
 function fakeClient(responses: Record<string, unknown>) {
@@ -27,8 +28,19 @@ describe("BlinkLightningProvider", () => {
 
     expect(invoice).toMatchObject({ bolt11: "lnbc1x", paymentHash: "hash" });
     expect(calls[0].variables).toEqual({
-      input: { walletId: "btc-wallet", amount: 60606, memo: "MOTC-ABC234", expiresIn: 15, externalId: "MOTC-ABC234" },
+      input: { walletId: "btc-wallet", amount: 60606, memo: "MOTC-ABC234", expiresIn: 15, externalId: "motc-abc234" },
     });
+  });
+
+  it("sends order refs in the only form Blink accepts as an externalId", () => {
+    // Blink's own rule (core/api/src/domain/ledger/validation.ts): lowercase only.
+    const blinkRule = /^[a-z0-9_-]{1,100}$/;
+    for (let i = 0; i < 50; i++) {
+      const ref = generateOrderRef();
+      expect(ref).not.toMatch(blinkRule);
+      expect(toBlinkExternalId(ref)).toMatch(blinkRule);
+      expect(orderRefFrom(toBlinkExternalId(ref))).toBe(ref); // and reads back as the same order
+    }
   });
 
   it("raises payload errors from invoice creation as non-retryable", async () => {

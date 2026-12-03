@@ -5,6 +5,13 @@ import { BALANCE, FEE_PROBE, INVOICE_CREATE, INVOICE_STATUS, PAYMENT_SEND } from
 
 type Errors = { message: string }[];
 
+/**
+ * Blink accepts only /^[a-z0-9_-]{1,100}$/ as an invoice externalId (lowercase only, although its
+ * error message doesn't say so), so "MOTC-7KQ2X9" goes as "motc-7kq2x9". Callbacks are matched by
+ * payment hash, and orderRefFrom() upper-cases anything read back.
+ */
+export const toBlinkExternalId = (id: string) => id.toLowerCase();
+
 /** Hosted Lightning wallet (v1 production backend). All amounts are sats on the BTC wallet. */
 export class BlinkLightningProvider implements LightningProvider {
   readonly name = "blink";
@@ -15,7 +22,7 @@ export class BlinkLightningProvider implements LightningProvider {
     const expiresIn = Math.max(1, Math.floor((expiresAt.getTime() - Date.now()) / 60_000));
     const { lnInvoiceCreate } = await this.client.request<{
       lnInvoiceCreate: { errors: Errors; invoice: { paymentRequest: string; paymentHash: string; satoshis: number } | null };
-    }>(INVOICE_CREATE, { input: { walletId: this.client.walletId, amount: sats, memo, expiresIn, externalId } });
+    }>(INVOICE_CREATE, { input: { walletId: this.client.walletId, amount: sats, memo, expiresIn, externalId: toBlinkExternalId(externalId) } });
     assertNoPayloadErrors(lnInvoiceCreate.errors, "lnInvoiceCreate");
 
     const invoice = lnInvoiceCreate.invoice!;
